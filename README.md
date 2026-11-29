@@ -713,6 +713,7 @@ personavault/
 │   ├── mcp_oauth.php       # OAuth du connecteur : autorisation, jetons, découverte
 │   ├── psy.php             # empreinte psychologique : personnalité attendue / observée, radar
 │   ├── memory_guard.php    # MemoryGuard : preuve des souvenirs, fiabilité, garde avant réponse
+│   ├── settings_health.php # bilan des réglages : état de chaque service, lien vers le réglage
 │   ├── facts.php           # souvenirs + recherche FTS5
 │   ├── prompts.php         # prompts internes éditables
 │   ├── backup.php          # export / import ZIP
