@@ -338,4 +338,9 @@ return [
     'js.settings.expert_on' => 'Modo experto: ajustes técnicos visibles.',
     'js.settings.expert_off' => 'Modo simple: ajustes técnicos ocultos.',
     'js.settings.expert_badge' => 'modo experto',
+    'js.chat.unsent' => 'No enviado',
+    'js.chat.unsent_retry' => 'Reintentar',
+    'js.chat.unsent_edit' => 'Editar',
+    'js.chat.unsent_online' => 'Conexión recuperada: enviando los mensajes pendientes.',
+    'js.chat.unsent_notice' => 'Sin conexión: el mensaje se guarda. Toca «Reintentar» o se enviará al volver la red.',
 ];
