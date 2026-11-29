@@ -55,6 +55,7 @@ $questions = chat_opening_questions($conv, $messages, $totalMsgs);
              data-token="<?= e($token) ?>"
              data-reactions="<?= e(json_encode(chat_reaction_options(), JSON_UNESCAPED_UNICODE)) ?>"
              data-klipy-alt="<?= e(t('chat.klipy_alt')) ?>"
+             data-klipy-key="<?= setting('klipy_api_key') !== '' ? '1' : '0' ?>"
              data-auto-title="<?= (int) ($conv['title_auto'] ?? 1) === 1 && chat_title_mode() !== 'off' ? 1 : 0 ?>"
              data-split="<?= (string) setting('chat_split_enabled', '1') === '1' ? '1' : '0' ?>"
              data-split-words="<?= (int) setting('chat_split_words', '50') ?>"
@@ -323,6 +324,11 @@ $questions = chat_opening_questions($conv, $messages, $totalMsgs);
         </form>
         <form class="chat-composer" data-chat-form>
             <div class="chat-field">
+                <!-- « + » : photo, appareil photo, GIF, sticker, consigne ponctuelle (Godmode) -->
+                <button class="chat-plus" type="button" data-chat-plus aria-haspopup="dialog" aria-controls="chat-plus"
+                        aria-label="<?= e(t('chat.plus.open')) ?>" title="<?= e(t('chat.plus.open')) ?>">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/></svg>
+                </button>
                 <button class="chat-attach" type="button" data-attach hidden aria-label="<?= e(t('chat.composer.attach')) ?>" title="<?= e(t('chat.composer.attach')) ?>">
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.6 12.4 15 6a3.4 3.4 0 1 1 4.8 4.8l-7.6 7.6a5.4 5.4 0 0 1-7.6-7.6l7.2-7.2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
                 </button>
@@ -337,6 +343,38 @@ $questions = chat_opening_questions($conv, $messages, $totalMsgs);
                 <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6.4" y="6.4" width="11.2" height="11.2" rx="2.6" fill="currentColor"/></svg>
             </button>
         </form>
+
+        <!-- menu du « + » : les entrées sans objet (pas de modèle de vision, GIF désactivés) sont masquées par app.js -->
+        <div class="modal action-sheet chat-plus-sheet" id="chat-plus" data-modal hidden>
+            <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="chat-plus-title">
+                <header class="modal-head">
+                    <h2 id="chat-plus-title"><?= e(t('chat.plus.title')) ?></h2>
+                    <button type="button" class="icon-btn btn-close" data-close-modal aria-label="<?= e(t('common.close')) ?>">&times;</button>
+                </header>
+                <div class="action-list">
+                    <button type="button" class="action-row action-row-2" data-plus="photo">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="3" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="9" cy="10" r="1.8" fill="currentColor"/><path d="m4 17 5-4.5 3.5 3 3-2.5 4.5 4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>
+                        <span><strong><?= e(t('chat.plus.photo')) ?></strong><small><?= e(t('chat.plus.photo_hint')) ?></small></span>
+                    </button>
+                    <button type="button" class="action-row action-row-2" data-plus="camera">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8.5A2.5 2.5 0 0 1 6.5 6h1.8l1.4-2h4.6l1.4 2h1.8A2.5 2.5 0 0 1 20 8.5v8a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 16.5v-8Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><circle cx="12" cy="12.5" r="3.4" fill="none" stroke="currentColor" stroke-width="1.7"/></svg>
+                        <span><strong><?= e(t('chat.plus.camera')) ?></strong><small><?= e(t('chat.plus.photo_hint')) ?></small></span>
+                    </button>
+                    <button type="button" class="action-row action-row-2" data-plus="gif" data-plus-text="<?= e(t('chat.plus.gif_text')) ?>">
+                        <span class="plus-badge" aria-hidden="true">GIF</span>
+                        <span><strong><?= e(t('chat.plus.gif')) ?></strong><small><?= e(t('chat.plus.gif_hint')) ?></small></span>
+                    </button>
+                    <button type="button" class="action-row action-row-2" data-plus="sticker" data-plus-text="<?= e(t('chat.plus.sticker_text')) ?>">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v8l-6 6H5V5Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M13 19v-4a2 2 0 0 1 2-2h4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><circle cx="9.5" cy="10" r="1" fill="currentColor"/><circle cx="14.5" cy="10" r="1" fill="currentColor"/></svg>
+                        <span><strong><?= e(t('chat.plus.sticker')) ?></strong><small><?= e(t('chat.plus.gif_hint')) ?></small></span>
+                    </button>
+                    <button type="button" class="action-row action-row-2" data-plus="godmode">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l1.9 5.1 5.1 1.9-5.1 1.9L12 17.5l-1.9-5.1L5 10.5l5.1-1.9L12 3.5Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>
+                        <span><strong><?= e(t('chat.plus.godmode')) ?></strong><small><?= e(t('chat.plus.godmode_hint')) ?></small></span>
+                    </button>
+                </div>
+            </div>
+        </div>
 
         <?php if (!$chatReady): ?>
             <!-- seulement pour prévenir : modèle, contexte et compressions sont dans l'anneau en haut -->

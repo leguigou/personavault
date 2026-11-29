@@ -5598,3 +5598,44 @@ form:not(.is-dirty) .save-revert { display: none; }
     .save-bar:has(.save-revert) .dirty-note { display: none; }
     form.is-dirty .save-bar:has(.save-revert) { display: grid; grid-template-columns: 1fr 1.4fr; }
 }
+
+/* discussion : double appui sur une bulle du persona = ❤️ (pas de zoom au double appui) */
+.bubble[data-react] { touch-action: manipulation; }
+.heart-pop {
+    position: fixed; z-index: 140; pointer-events: none; font-size: 44px; line-height: 1;
+    transform: translate(-50%, -50%) scale(.4); opacity: 0; animation: heart-pop .85s cubic-bezier(.2, .9, .3, 1.2) forwards;
+    filter: drop-shadow(0 6px 14px rgba(0, 0, 0, .35));
+}
+@keyframes heart-pop {
+    0% { transform: translate(-50%, -50%) scale(.4); opacity: 0; }
+    25% { transform: translate(-50%, -60%) scale(1.15); opacity: 1; }
+    60% { transform: translate(-50%, -80%) scale(1); opacity: 1; }
+    100% { transform: translate(-50%, -130%) scale(.9); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .heart-pop { animation-duration: .4s; } }
+
+/* message non envoyé (réseau coupé) : bulle atténuée, « Réessayer » / « Modifier » dessous */
+.msg-user.is-unsent .bubble { opacity: .7; }
+.msg-unsent { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px 10px; margin-top: 4px; font-size: 12.5px; color: var(--err-t, #fca5a5); }
+.msg-unsent > span::before { content: "⚠ "; }
+.msg-unsent button {
+    min-height: 32px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--border); background: rgba(var(--ink), .05);
+    color: var(--text); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer;
+}
+.msg-unsent button[data-unsent-retry] { border-color: rgba(var(--acc-soft), .5); color: rgb(var(--acc-soft)); }
+.msg-unsent { align-self: flex-end; }
+
+/* discussion : « + » de la saisie (remplace le trombone, repris dans son menu) */
+.chat-composer .chat-attach { display: none !important; }
+.chat-plus {
+    flex: 0 0 auto; width: 32px; height: 32px; margin: 0 2px 6px 0; border-radius: 50%; border: 0; padding: 0;
+    display: grid; place-items: center; cursor: pointer; background: rgba(var(--ink), .08); color: var(--text);
+    transition: transform .15s, background .15s;
+}
+.chat-plus svg { width: 18px; height: 18px; }
+.chat-plus:hover, .chat-plus:focus-visible { background: rgba(var(--acc), .2); }
+.chat-plus:active { transform: scale(.9); }
+.chat-plus-sheet .plus-badge {
+    flex: 0 0 auto; width: 20px; height: 20px; display: grid; place-items: center; border-radius: 6px;
+    font-size: 8.5px; font-weight: 800; letter-spacing: .02em; border: 1.6px solid currentColor;
+}

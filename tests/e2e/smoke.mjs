@@ -181,6 +181,9 @@ await post('/p/smoke-test', { name: 'Smoke Test', tagline: 'modifié', descripti
     expect(set.includes('data-fold-sum="conn"') && set.includes('data-fold-sum="lms"') && set.includes('class="prompt-block prompt-fold"'), 'réglages : connexion, mémoire LM Studio et prompts internes repliés');
     expect(set.includes('data-open-settings-search') && set.includes('id="settings-search"') && set.includes('data-ss-input') && set.includes('data-ss-keywords='),
         'réglages : bouton loupe et fenêtre de recherche');
+    const room = await (await http('/chat/1')).text();
+    expect(room.includes('data-chat-plus') && room.includes('id="chat-plus"') && room.includes('data-plus="gif"') && /data-klipy-key="[01]"/.test(room),
+        'discussion : bouton « + » et son menu (photo, appareil photo, GIF, sticker, Godmode)');
     expect(set.includes('class="health') && set.includes('data-health-go="conn"') && set.includes('data-health-go="backup"'), 'réglages : bilan avec liens vers les réglages');
     expect(set.includes('data-expert-mode="0"') && set.includes('data-tab="prompts" data-expert'), 'réglages : mode simple par défaut, prompts internes réservés au mode expert');
     const ex = await http('/settings/expert', { method: 'POST', ajax: true, form: { _token: csrf, on: '1' } });

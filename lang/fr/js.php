@@ -338,4 +338,9 @@ return [
     'js.settings.expert_on' => 'Mode expert : réglages techniques affichés.',
     'js.settings.expert_off' => 'Mode simple : réglages techniques masqués.',
     'js.settings.expert_badge' => 'mode expert',
+    'js.chat.unsent' => 'Non envoyé',
+    'js.chat.unsent_retry' => 'Réessayer',
+    'js.chat.unsent_edit' => 'Modifier',
+    'js.chat.unsent_online' => 'Connexion revenue : envoi des messages en attente.',
+    'js.chat.unsent_notice' => 'Pas de connexion : le message est gardé. Touchez « Réessayer », ou il partira tout seul au retour du réseau.',
 ];

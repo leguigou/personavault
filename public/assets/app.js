@@ -4873,9 +4873,33 @@
             }
         });
 
+        /* brouillon par discussion : le texte commencé est retrouvé en revenant (navigateur seulement ;
+           sans stockage disponible, rien n'est gardé et rien ne casse) */
+        const chatStore = {
+            get(key) { try { return JSON.parse(localStorage.getItem(key) || "null"); } catch { return null; } },
+            set(key, value) { try { if (value == null) localStorage.removeItem(key); else localStorage.setItem(key, JSON.stringify(value)); } catch { /* stockage plein ou bloqué */ } },
+        };
+        const convId = chat.dataset.conversationId || "0";
+        const draftKey = "pv_chat_draft_" + convId;
+        let draftTimer = 0;
+        const saveDraft = (now = false) => {
+            clearTimeout(draftTimer);
+            const write = () => chatStore.set(draftKey, input.value.trim() ? { text: input.value, at: Date.now() } : null);
+            if (now) write(); else draftTimer = setTimeout(write, 250);
+        };
+        // ménage : brouillons de plus de 30 jours (discussions abandonnées ou supprimées)
+        try {
+            for (let i = localStorage.length - 1; i >= 0; i--) {
+                const k = localStorage.key(i);
+                if (k?.startsWith("pv_chat_draft_") && (chatStore.get(k)?.at || 0) < Date.now() - 30 * 86400000) localStorage.removeItem(k);
+            }
+        } catch { /* stockage indisponible */ }
+        window.addEventListener("pagehide", () => saveDraft(true));
+
         const grow = () => {
             input.style.height = "auto";
             input.style.height = Math.min(input.scrollHeight, 132) + "px";
+            saveDraft(); // grow() suit chaque changement du texte, saisi ou remis par le code
         };
 
         const syncSend = () => {
@@ -5788,6 +5812,28 @@
             }
         });
 
+        // double appui sur une bulle du persona : ❤️ (ou retiré s'il y était déjà), avec un cœur qui s'envole
+        let heartTap = {};
+        const reactHeart = (item, react, e) => {
+            if (!reactions.heart || item.dataset.reacting) return;
+            const current = reactionQueue.get(item) ?? item.dataset.reaction;
+            const wanted = current === "heart" ? "" : "heart";
+            reactionQueue.set(item, wanted);
+            processChatQueue();
+            if (!wanted) return;
+            const pop = document.createElement("span");
+            pop.className = "heart-pop";
+            pop.setAttribute("aria-hidden", "true");
+            pop.textContent = reactions.heart.emoji;
+            // posé à l'endroit touché, au-dessus de tout (position fixe : rien à décaler dans la bulle)
+            const box = react.getBoundingClientRect();
+            pop.style.left = Math.round(e.clientX || box.left + box.width / 2) + "px";
+            pop.style.top = Math.round(e.clientY || box.top + box.height / 2) + "px";
+            document.body.appendChild(pop);
+            navigator.vibrate?.(10);
+            setTimeout(() => pop.remove(), 900);
+        };
+
         scroll.addEventListener("click", (e) => {
             if (e.target.closest(".bubble a")) {
                 closeReactions();
@@ -5797,20 +5843,38 @@
             if (react) {
                 const msg = react.closest(".msg-bot");
                 const item = react.closest(".msg-bubble");
-                if (!msg || item.dataset.reacting || msg.dataset.switching || (e.detail && window.getSelection()?.isCollapsed === false)) return;
-                if (reactionAnchor === react) {
+                if (!msg || item.dataset.reacting || msg.dataset.switching) return;
+                // double appui (ou double clic) : ❤️ tout de suite, sans passer par le menu
+                const now = performance.now();
+                if (e.detail && heartTap.react === react && now - heartTap.at < 320) {
+                    clearTimeout(heartTap.timer);
+                    heartTap = {};
+                    window.getSelection()?.removeAllRanges(); // le double clic sélectionne un mot
                     closeReactions(true);
-                } else {
+                    reactHeart(item, react, e);
+                    return;
+                }
+                if (e.detail && window.getSelection()?.isCollapsed === false) return;
+                const openMenu = (point) => {
+                    if (reactionAnchor === react) {
+                        closeReactions(true);
+                        return;
+                    }
                     closeReactions();
                     const anchor = react.getBoundingClientRect();
-                    reactionPoint = e.detail ? { x: e.clientX - anchor.left, y: e.clientY - anchor.top }
+                    reactionPoint = point ? { x: point.x - anchor.left, y: point.y - anchor.top }
                         : { x: anchor.width / 2, y: Math.max(0, scroll.getBoundingClientRect().top - anchor.top) };
                     reactionAnchor = react;
                     reactionBubble = item;
                     react.setAttribute("aria-expanded", "true");
                     showReplyTime(msg);
                     showReactions();
-                }
+                };
+                if (!e.detail) return openMenu(null); // clavier : tout de suite
+                // toucher ou clic : on attend un instant de savoir si un second suit
+                clearTimeout(heartTap.timer);
+                const point = { x: e.clientX, y: e.clientY };
+                heartTap = { react, at: now, timer: setTimeout(() => { heartTap = {}; if (react.isConnected) openMenu(point); }, 260) };
                 return;
             }
             const verBtn = e.target.closest("[data-ver-dir]");
@@ -5887,6 +5951,45 @@
         });
         attachPreview?.querySelector("[data-attach-remove]")?.addEventListener("click", clearAttach);
 
+        /* « + » de la saisie : photo (modèle de vision), appareil photo (téléphone), GIF / sticker demandé
+           au persona (formats cochés pour cette discussion et clé KLIPY), consigne ponctuelle (Godmode) */
+        const plusBtn = form.querySelector("[data-chat-plus]");
+        const plusSheet = document.getElementById("chat-plus");
+        if (plusBtn && plusSheet) {
+            const klipyOn = (format) => chat.dataset.klipyKey === "1"
+                && !!document.querySelector('input[name="klipy_formats[]"][value="' + format + '"]:checked');
+            const visible = {
+                photo: () => !!attachBtn && !attachBtn.hidden,
+                camera: () => !!attachBtn && !attachBtn.hidden && matchMedia("(pointer: coarse)").matches,
+                gif: () => klipyOn("gif"),
+                sticker: () => klipyOn("sticker"),
+                godmode: () => !!chat.querySelector("[data-open-godmode]"),
+            };
+            plusBtn.addEventListener("click", () => {
+                plusSheet.querySelectorAll("[data-plus]").forEach((b) => { b.hidden = !(visible[b.dataset.plus]?.() ?? true); });
+                modalOpen(plusSheet);
+                plusSheet.querySelector("[data-plus]:not([hidden])")?.focus({ preventScroll: true });
+            });
+            plusSheet.addEventListener("click", (e) => {
+                const b = e.target.closest("[data-plus]");
+                if (!b) return;
+                modalClose(plusSheet);
+                const what = b.dataset.plus;
+                if (what === "photo" || what === "camera") {
+                    // appareil photo : même champ, l'attribut capture ouvre directement la caméra du téléphone
+                    if (what === "camera") attachInput?.setAttribute("capture", "environment");
+                    else attachInput?.removeAttribute("capture");
+                    attachInput?.click();
+                } else if (what === "gif" || what === "sticker") {
+                    // une demande comme celle qu'on taperait (« Envoie-moi un GIF ») : le persona choisit le média
+                    chatQueue.push({ text: b.dataset.plusText, quote: null });
+                    processChatQueue();
+                } else if (what === "godmode") {
+                    chat.querySelector("[data-open-godmode]")?.click();
+                }
+            });
+        }
+
         const paintQueueStatus = () => {
             const count = chatQueue.length;
             queueStatus.hidden = count < 2;
@@ -5923,6 +6026,69 @@
             }
         };
 
+        /* messages non envoyés (réseau coupé) : la bulle reste, avec « Réessayer » et « Modifier » ;
+           gardés dans le navigateur jusqu'à l'envoi, renvoyés tout seuls au retour du réseau */
+        const unsentKey = "pv_chat_unsent_" + convId;
+        const unsentList = () => chatStore.get(unsentKey) || [];
+        const unsentSave = (list) => chatStore.set(unsentKey, list.length ? list : null);
+        const unsentDrop = (id) => unsentSave(unsentList().filter((u) => u.id !== id));
+        const markUnsent = (el, payload, store = true) => {
+            const item = { id: payload.id || (Date.now().toString(36) + Math.random().toString(36).slice(2, 6)), text: payload.text, quote: payload.quote || null, godmode: !!payload.godmode, at: payload.at || new Date().toISOString() };
+            if (store) unsentSave([...unsentList().filter((u) => u.id !== item.id), item]);
+            el.classList.add("is-unsent");
+            el.dataset.unsentId = item.id;
+            el.querySelector(".msg-unsent")?.remove();
+            const bar = document.createElement("div");
+            bar.className = "msg-unsent";
+            bar.setAttribute("role", "status");
+            const label = document.createElement("span");
+            label.textContent = tr("chat.unsent");
+            const retry = document.createElement("button");
+            retry.type = "button";
+            retry.dataset.unsentRetry = "";
+            retry.textContent = tr("chat.unsent_retry");
+            const edit = document.createElement("button");
+            edit.type = "button";
+            edit.dataset.unsentEdit = "";
+            edit.textContent = tr("chat.unsent_edit");
+            bar.append(label, retry, edit);
+            (el.querySelector(".bubbles") || el).appendChild(bar); // sous la bulle, du côté de l'utilisateur
+            return item;
+        };
+        const retryUnsent = (el) => {
+            const item = unsentList().find((u) => u.id === el.dataset.unsentId);
+            el.remove();
+            if (!item) return;
+            unsentDrop(item.id);
+            chatQueue.push({ text: item.text, quote: item.quote, godmode: item.godmode });
+            processChatQueue();
+        };
+        scroll.addEventListener("click", (e) => {
+            const el = e.target.closest(".is-unsent");
+            if (!el) return;
+            if (e.target.closest("[data-unsent-retry]")) {
+                e.stopPropagation();
+                retryUnsent(el);
+            } else if (e.target.closest("[data-unsent-edit]")) {
+                e.stopPropagation();
+                const item = unsentList().find((u) => u.id === el.dataset.unsentId);
+                el.remove();
+                if (!item) return;
+                unsentDrop(item.id);
+                input.value = input.value.trim() ? input.value + "\n" + item.text : item.text;
+                if (item.quote && !pendingQuote) setQuoteDraft(item.quote);
+                grow();
+                syncSend();
+                input.focus();
+            }
+        }, true);
+        window.addEventListener("online", () => {
+            const pending = [...scroll.querySelectorAll(".is-unsent")];
+            if (!pending.length) return;
+            toast(tr("chat.unsent_online"));
+            pending.forEach(retryUnsent);
+        });
+
         const queueMessage = () => {
             const text = input.value.trim();
             if (text === "" && !pendingFile) return;
@@ -5931,6 +6097,7 @@
             input.value = "";
             setQuoteDraft(null);
             grow();
+            saveDraft(true);
             clearAttach();
             processChatQueue();
         };
@@ -6212,6 +6379,8 @@
             controller = new AbortController();
 
             try {
+                // hors ligne : inutile d'essayer, le message est gardé comme non envoyé (catch plus bas)
+                if (navigator.onLine === false) throw new TypeError("offline");
                 const fd = new FormData();
                 fd.append("_token", token);
                 fd.append("message", text);
@@ -6398,6 +6567,15 @@
                 stopLiveTimers();
                 const reply = userId || afterId ? await recoverReply() : null;
                 if (reply) settleLive(reply);
+                // coupure réseau avant que le serveur ait reçu le message : la bulle reste, « Réessayer »
+                // (pas pour une photo, qu'on ne peut pas garder : elle revient dans la saisie comme avant)
+                const unsent = !userId && !reply && err instanceof TypeError && !regen && echo && userEl?.isConnected && !attachment;
+                if (unsent) {
+                    markUnsent(userEl, { text, quote, godmode });
+                    notice(tr("chat.unsent_notice"));
+                    scrollBottom();
+                    return;
+                }
                 if (!userId) restoreDraft();
                 if (err.name === "AbortError") notice(tr("chat.aborted"));
                 else if (err instanceof TypeError || reply) notice(tr("chat.connection_lost"));
@@ -6463,6 +6641,18 @@
         input.addEventListener("input", () => {
             grow();
             syncSend();
+        });
+        // brouillon laissé la dernière fois dans cette discussion
+        const savedDraft = chatStore.get(draftKey);
+        if (savedDraft?.text && !input.value) {
+            input.value = savedDraft.text;
+            grow();
+        }
+        // messages restés non envoyés (réseau coupé, page fermée entre-temps)
+        unsentList().forEach((u) => {
+            const el = renderMsg({ role: "user", content: u.text, reply_to: u.quote, godmode: u.godmode, at: u.at });
+            scroll.appendChild(el);
+            markUnsent(el, u, false);
         });
         syncSend();
 

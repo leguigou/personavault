@@ -77,6 +77,10 @@ PHP 8 + SQLite, **sans framework ni build**. Un seul fichier de config, une base
 - Titres de discussion générés automatiquement.
 - Export d'une conversation (réglages de la discussion › Exporter) : texte brut, Markdown
   ou page imprimable (`/chat/{id}/print`) à « Enregistrer en PDF » depuis le navigateur.
+- Sur téléphone : double appui sur une bulle du persona pour ❤️ ; bouton « + » dans la saisie
+  (photo, appareil photo, demander un GIF ou un sticker, consigne ponctuelle) ; brouillon gardé
+  par discussion ; message envoyé sans réseau gardé avec « Réessayer » / « Modifier », renvoyé
+  tout seul au retour de la connexion (même après rechargement de la page).
 - GIF, stickers et clips spontanés (KLIPY) variés : plusieurs recherches par émotion (13 émotions),
   des « goûts » propres à chaque persona, un résultat tiré au hasard, et les médias déjà envoyés
   récemment dans n'importe quelle discussion sont évités. Seuls ces mots-clés partent chez KLIPY.
