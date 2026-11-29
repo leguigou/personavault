@@ -48,6 +48,8 @@ return [
     'web_weather_url' => 'http://127.0.0.1:$LLM_PORT/meteo/forecast',
     // humeur et ressentis : pas d'analyse en arrière-plan pendant le parcours (tests/e2e/feelings.php l'appelle directement)
     'feelings_background' => false,
+    // GIF : résultats prévisibles (première variante, premier résultat) pour les vérifications du parcours
+    'klipy_shuffle' => false,
 ];
 PHP
 mkdir -p "$WORK/storage/uploads"

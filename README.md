@@ -12,6 +12,23 @@ PHP 8 + SQLite, **sans framework ni build**. Un seul fichier de config, une base
 
 ### Bibliothèque
 - Fiches de personnages : nom, accroche, description, tags, attributs libres.
+- Modification pensée pour le téléphone : formulaire en parties (sommaire collé en haut),
+  attributs saisis ligne par ligne (nom / valeur), zones de texte qui grandissent avec le
+  contenu, réglages techniques repliés ; la barre du bas s'efface pendant la saisie et les
+  fenêtres d'édition restent au-dessus du clavier.
+- Galerie : glisser une photo pour changer l'ordre (souris), ou appui long puis glisser (doigt) ;
+  appui long seul ou clic droit = menu de la photo (voir en grand, portrait, déplacer, supprimer).
+  Le portrait reste en tête.
+- Réglages : bouton loupe (ou « / », Ctrl+K) pour retrouver un réglage par un mot (« clé »,
+  « gif », « thème »…) ; le résultat ouvre l'onglet, déplie la section et met le champ en avant.
+  Un point signale l'onglet modifié mais pas encore enregistré.
+- Réglages : bilan en tête (discussions, IA de création, souvenirs, messages spontanés,
+  sauvegarde, GIF), chaque ligne menant au réglage concerné ; bouton « Annuler » pour revenir
+  aux valeurs enregistrées ; mode simple par défaut, « Mode expert » pour les réglages techniques
+  (réflexion et résumés, titres, mémoire de LM Studio, prompts internes, journal).
+- Suppressions sans confirmation (photo, prompt, souvenir, élément de relation) : l'élément
+  disparaît tout de suite et « Annuler » reste proposé 6 secondes ; la demande part ensuite,
+  ou dès qu'on quitte la page.
 - Portrait + galerie photos (conversion WebP automatique, miniatures, orientation EXIF).
 - Prompts rangeables par type : système, image, négatif, vidéo, autre.
 - Recherche plein texte, filtres par tags, vue grille ou liste, favoris.
@@ -60,8 +77,14 @@ PHP 8 + SQLite, **sans framework ni build**. Un seul fichier de config, une base
 - Titres de discussion générés automatiquement.
 - Export d'une conversation (réglages de la discussion › Exporter) : texte brut, Markdown
   ou page imprimable (`/chat/{id}/print`) à « Enregistrer en PDF » depuis le navigateur.
+- GIF, stickers et clips spontanés (KLIPY) variés : plusieurs recherches par émotion (13 émotions),
+  des « goûts » propres à chaque persona, un résultat tiré au hasard, et les médias déjà envoyés
+  récemment dans n'importe quelle discussion sont évités. Seuls ces mots-clés partent chez KLIPY.
 - Réglages par personnage : modèle, température, longueur, fenêtre de contexte, consigne,
   recherche d'informations autorisée ou non.
+- Fenêtre de contexte : purge du modèle proposée seulement quand LM Studio l'a chargé avec une
+  fenêtre **plus petite** que celle demandée. Plus grande, elle suffit : l'historique envoyé est
+  découpé à la taille de la discussion.
 
 ### Sauvegarde
 - Export ZIP : un dossier par personnage (`persona.json`, `prompts.json`, photos).
@@ -690,6 +713,7 @@ personavault/
 │   ├── mcp_oauth.php       # OAuth du connecteur : autorisation, jetons, découverte
 │   ├── psy.php             # empreinte psychologique : personnalité attendue / observée, radar
 │   ├── memory_guard.php    # MemoryGuard : preuve des souvenirs, fiabilité, garde avant réponse
+│   ├── settings_health.php # bilan des réglages : état de chaque service, lien vers le réglage
 │   ├── facts.php           # souvenirs + recherche FTS5
 │   ├── prompts.php         # prompts internes éditables
 │   ├── backup.php          # export / import ZIP

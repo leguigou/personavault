@@ -9,7 +9,7 @@ return [
     '_name' => 'Français',
 
     // --- fenêtre de contexte (modale « purger le modèle ? »)
-    'ctx_purge.title'  => 'Modèle chargé avec une autre fenêtre',
+    'ctx_purge.title'  => 'Fenêtre du modèle trop petite',
     'ctx_purge.hint'   => 'Le modèle prend la nouvelle fenêtre au prochain chargement. Sans purge, il garde l’ancienne valeur jusqu’à son déchargement.',
     'ctx_purge.purge'  => 'Purger le modèle',
     'ctx_purge.later'  => 'Plus tard',
@@ -69,4 +69,7 @@ return [
     'js.unsaved.stay'         => 'Rester sur la page',
     'js.unsaved.leave'        => 'Quitter sans enregistrer',
     'js.chat.jump'            => 'Aller au dernier message',
+    'js.unsaved.revert' => 'Annuler',
+    'js.unsaved.revert_title' => 'Annuler les modifications : revenir aux valeurs enregistrées',
+    'js.unsaved.reverted' => 'Modifications annulées.',
 ];

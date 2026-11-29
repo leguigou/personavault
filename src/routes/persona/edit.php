@@ -16,7 +16,7 @@ if ($action === '' && $method === 'POST') {
     }
     $newSlug = unique_slug($name, $pid) === $slug ? $slug : unique_slug($name, $pid);
     $tags    = parse_tags((string) ($_POST['tags'] ?? ''));
-    $meta    = parse_meta((string) ($_POST['meta'] ?? ''));
+    $meta    = meta_from_post($_POST);
     $avatar  = $persona['avatar'];
     try {
         if (upload_present($_FILES['avatar'] ?? null)) {

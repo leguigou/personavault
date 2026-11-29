@@ -200,6 +200,106 @@
         toast._t = setTimeout(() => el.classList.remove("is-on"), m.text ? 3200 : 2200);
     };
 
+    /* ------------------------------- suppression avec « Annuler »
+       L'élément disparaît tout de suite ; la demande ne part qu'après quelques secondes (ou quand on
+       quitte la page), si l'on n'a pas touché « Annuler ». Rien à restaurer côté serveur.
+       undoDelete({ action, body, label, hide, restore, onDone }) ; formulaire : data-undo="Texte"
+       (l'élément masqué est le [data-undo-item] qui l'entoure). */
+    const UNDO_MS = 6000;
+    let undoJob = null;
+    let undoEl = null;
+    const undoBar = () => {
+        if (undoEl) return undoEl;
+        undoEl = document.createElement("div");
+        undoEl.className = "undo-bar";
+        undoEl.setAttribute("role", "status");
+        undoEl.setAttribute("aria-live", "polite");
+        undoEl.innerHTML = '<span class="undo-text"></span><button type="button" class="undo-btn"></button><span class="undo-time" aria-hidden="true"></span>';
+        undoEl.querySelector(".undo-btn").textContent = tr("undo.cancel");
+        undoEl.querySelector(".undo-btn").addEventListener("click", () => undoJob?.cancel());
+        document.body.appendChild(undoEl);
+        return undoEl;
+    };
+    const undoHide = () => undoEl?.classList.remove("is-on");
+    const undoCommit = (job, leaving = false) => {
+        if (job.done) return;
+        job.done = true;
+        clearTimeout(job.timer);
+        if (undoJob === job) { undoJob = null; undoHide(); }
+        // X-PV-Quiet : pas de message « supprimé » laissé en session pour la page suivante
+        fetch(job.action, { method: "POST", body: job.body, headers: { "X-PV-Quiet": "1" }, credentials: "same-origin", keepalive: true, redirect: "manual" })
+            .then((res) => {
+                if (!(res.ok || res.type === "opaqueredirect" || (res.status >= 300 && res.status < 400))) throw new Error(String(res.status));
+                job.onDone?.();
+            })
+            .catch(() => {
+                if (leaving) return;
+                job.restore?.();
+                toast(tr("undo.failed"), true);
+            });
+    };
+    const undoDelete = ({ action, body, label, hide, restore, onDone }) => {
+        if (undoJob) undoCommit(undoJob); // une seule suppression en attente : la précédente part
+        hide?.();
+        const job = { action, body, restore, onDone, done: false };
+        job.cancel = () => {
+            if (job.done) return;
+            job.done = true;
+            clearTimeout(job.timer);
+            undoJob = null;
+            undoHide();
+            restore?.();
+        };
+        job.timer = setTimeout(() => undoCommit(job), UNDO_MS);
+        undoJob = job;
+        const bar = undoBar();
+        bar.querySelector(".undo-text").textContent = label || tr("undo.deleted");
+        bar.classList.remove("is-on");
+        void bar.offsetWidth; // relance l'animation du compte à rebours
+        bar.style.setProperty("--undo-ms", UNDO_MS + "ms");
+        bar.classList.add("is-on");
+    };
+    // compteur « Photos 3 » / « Prompts 2 » de la section qui contient l'élément
+    const bumpCount = (node, delta) => {
+        const c = node?.closest(".panel")?.querySelector(".panel-head .count");
+        if (c) c.textContent = String(Math.max(0, (parseInt(c.textContent, 10) || 0) + delta));
+    };
+    // photo de la fiche : retirée de la galerie tout de suite, supprimée après le délai
+    const photoDelete = (img, token) => {
+        const shot = img.closest(".shot");
+        const isPortrait = img.dataset.portrait === "1";
+        const body = new FormData();
+        body.append("_token", token);
+        undoDelete({
+            action: "/photos/" + img.dataset.photoId + "/delete",
+            body,
+            label: tr("persona.photo_deleted"),
+            hide: () => { shot.hidden = true; bumpCount(shot, -1); },
+            restore: () => { shot.hidden = false; bumpCount(shot, 1); },
+            // le portrait change aussi la couverture : page rechargée pour l'afficher à jour
+            onDone: () => { shot.remove(); if (isPortrait && !document.hidden) location.reload(); },
+        });
+    };
+
+    // on quitte la page (lien, autre formulaire, onglet fermé, appli en arrière-plan) : la suppression part
+    window.addEventListener("pagehide", () => { if (undoJob) undoCommit(undoJob, true); });
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden" && undoJob) undoCommit(undoJob, true); });
+    document.addEventListener("submit", (e) => {
+        const form = e.target;
+        if (!(form instanceof HTMLFormElement) || !form.dataset.undo) return;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        const item = form.closest("[data-undo-item]") || form;
+        undoDelete({
+            action: form.action,
+            body: new FormData(form),
+            label: form.dataset.undo,
+            hide: () => { item.hidden = true; },
+            restore: () => { item.hidden = false; },
+            onDone: () => item.remove(),
+        });
+    }, true);
+
     /* ------------------------------- formulaires : ne jamais bloquer en silence */
     document.addEventListener(
         "submit",
@@ -552,6 +652,7 @@
                 const area = document.querySelector("[data-directive]");
                 if (area) {
                     area.value = d.directive;
+                    area.dispatchEvent(new Event("input", { bubbles: true })); // hauteur ajustée, « Enregistrer » affiché
                     area.focus();
                 }
                 const temp = document.querySelector('input[name="temperature"]');
@@ -1161,19 +1262,18 @@
         function deletePrompt() {
             if (!current) return;
             closeSheet();
-            const f = document.createElement("form");
-            f.method = "post";
-            f.action = "/prompts/" + current + "/delete";
-            f.hidden = true;
-            f.dataset.confirm = pe.dataset.deleteConfirm;
-            const t = document.createElement("input");
-            t.type = "hidden";
-            t.name = "_token";
-            t.value = form.querySelector("[name=_token]").value;
-            f.appendChild(t);
-            document.body.appendChild(f);
-            if (f.requestSubmit) f.requestSubmit();
-            else f.submit();
+            const card = document.querySelector('.prompt[data-prompt-id="' + current + '"]');
+            const body = new FormData();
+            body.append("_token", form.querySelector("[name=_token]").value);
+            modalClose(pe);
+            undoDelete({
+                action: "/prompts/" + current + "/delete",
+                body,
+                label: tr("persona.prompt_deleted"),
+                hide: () => { if (card) { card.hidden = true; bumpCount(card, -1); } },
+                restore: () => { if (card) { card.hidden = false; bumpCount(card, 1); } },
+                onDone: () => card?.remove(),
+            });
         }
 
         /* ---- ouverture */
@@ -1640,12 +1740,90 @@
     function autosizeIn(scope) {
         scope?.querySelectorAll("textarea[data-autosize]").forEach(autosize);
     }
-    document.querySelectorAll(".prompt-area").forEach((ta) => {
+    document.querySelectorAll(".prompt-area, textarea[data-autosize]").forEach((ta) => {
         ta.dataset.autosize = "1";
         ta.addEventListener("input", () => autosize(ta));
     });
     window.addEventListener("resize", () => autosizeIn(document));
+    // partie repliée qu'on déplie : ses zones de texte n'avaient pas de taille
+    document.addEventListener("toggle", (e) => { if (e.target.open) autosizeIn(e.target); }, true);
     autosizeIn(document);
+
+    /* ------------------------- fiche : attributs en lignes « nom / valeur » */
+    document.querySelectorAll("[data-meta-edit]").forEach((box) => {
+        const rows = box.querySelector("[data-meta-rows]");
+        const add = box.querySelector("[data-meta-add]");
+        const max = parseInt(add?.dataset.max || "20", 10);
+        const changed = () => {
+            if (add) add.hidden = rows.children.length >= max;
+            box.dispatchEvent(new Event("input", { bubbles: true })); // barre « Enregistrer » du formulaire
+        };
+        add?.addEventListener("click", () => {
+            const model = rows.firstElementChild;
+            if (!model || rows.children.length >= max) return;
+            const row = model.cloneNode(true);
+            row.querySelectorAll("input").forEach((i) => { i.value = ""; });
+            rows.appendChild(row);
+            changed();
+            row.querySelector("input")?.focus();
+        });
+        rows.addEventListener("click", (e) => {
+            const del = e.target.closest("[data-meta-del]");
+            if (!del) return;
+            const row = del.closest(".meta-row");
+            if (rows.children.length > 1) {
+                const next = row.nextElementSibling || row.previousElementSibling;
+                row.remove();
+                next?.querySelector("input")?.focus();
+            } else {
+                row.querySelectorAll("input").forEach((i) => { i.value = ""; }); // dernière ligne : vidée, gardée
+                row.querySelector("input")?.focus();
+            }
+            changed();
+        });
+        // Entrée dans le nom : passe à la valeur ; dans la valeur : nouvelle ligne (au lieu d'envoyer le formulaire)
+        rows.addEventListener("keydown", (e) => {
+            if (e.key !== "Enter" || e.isComposing) return;
+            const input = e.target.closest("input");
+            if (!input) return;
+            e.preventDefault();
+            const row = input.closest(".meta-row");
+            if (input.classList.contains("meta-k")) row.querySelector(".meta-v")?.focus();
+            else if (row.nextElementSibling) row.nextElementSibling.querySelector("input")?.focus();
+            else add?.click();
+        });
+        if (add) add.hidden = rows.children.length >= max;
+    });
+
+    /* ------------------------- mobile : fenêtres calées sur la zone visible au-dessus du clavier
+       iOS ne réduit pas 100dvh quand le clavier s'ouvre : le bas d'une fenêtre (Enregistrer) passait
+       dessous. --vv-top / --vv-h suivent la zone réellement visible (visualViewport). */
+    if (window.visualViewport && !document.body.classList.contains("chat-room")) {
+        const vv = window.visualViewport;
+        const root = document.documentElement;
+        let raf = 0;
+        const fit = () => {
+            raf = 0;
+            root.style.setProperty("--vv-top", Math.round(vv.offsetTop) + "px");
+            root.style.setProperty("--vv-h", Math.round(vv.height) + "px");
+            root.classList.toggle("kb-open", window.innerHeight - vv.height > 120);
+        };
+        const queue = () => { if (!raf) raf = requestAnimationFrame(fit); };
+        vv.addEventListener("resize", queue);
+        vv.addEventListener("scroll", queue);
+        fit();
+    }
+
+    /* ------------------------- mobile : la barre du bas s'efface pendant la saisie
+       Le clavier prend déjà la moitié de l'écran ; sur Android la barre remonte au-dessus de lui. */
+    if (window.matchMedia("(pointer: coarse)").matches) {
+        const typing = (el) => el && el.matches?.("textarea, select, [contenteditable=''], [contenteditable='true'], input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not([type=button]):not([type=submit])");
+        document.addEventListener("focusin", (e) => { if (typing(e.target)) document.documentElement.classList.add("is-typing"); });
+        document.addEventListener("focusout", () => {
+            // le focus passe d'un champ à l'autre : on attend de savoir où il arrive
+            setTimeout(() => document.documentElement.classList.toggle("is-typing", typing(document.activeElement)), 60);
+        });
+    }
 
     /* ------------------------ réglages : modifications non enregistrées */
     const guarded = [...document.querySelectorAll("form[data-dirty-guard]")];
@@ -1661,12 +1839,63 @@
             return parts.join("&");
         };
         let submitting = false;
+        // valeurs enregistrées de chaque champ, pour « Annuler les modifications »
+        const remember = (f) => [...f.elements].filter((el) => el.name && el.type !== "file" && el.name !== "_token").map((el) => ({
+            el,
+            value: el.value,
+            checked: el.checked,
+            selected: el.tagName === "SELECT" ? [...el.options].map((o) => o.selected) : null,
+        }));
         guarded.forEach((f) => {
             f.dataset.initial = snap(f);
+            const saved = remember(f);
             const check = () => f.classList.toggle("is-dirty", snap(f) !== f.dataset.initial);
             f.addEventListener("input", check);
             f.addEventListener("change", check);
             f.addEventListener("submit", () => { submitting = true; });
+
+            const bar = f.querySelector(".save-bar");
+            const submitBtn = bar?.querySelector('[type="submit"]');
+            // la fiche a déjà son lien « Annuler » (retour à la fiche) : pas de second bouton
+            if (!bar || !submitBtn || bar.querySelector("a.btn")) return;
+            const revert = document.createElement("button");
+            revert.type = "button";
+            revert.className = "btn btn-ghost save-revert";
+            revert.dataset.revert = "";
+            revert.textContent = tr("unsaved.revert");
+            revert.title = tr("unsaved.revert_title");
+            bar.insertBefore(revert, submitBtn);
+            revert.addEventListener("click", () => {
+                // lignes ajoutées ou retirées, fichier choisi : la page enregistrée est simplement rechargée
+                const reshaped = [...f.elements].some((el) => el.name && el.name !== "_token" && !saved.some((s) => s.el === el))
+                    || saved.some((s) => !s.el.isConnected) || [...f.querySelectorAll('input[type="file"]')].some((i) => i.files?.length);
+                if (reshaped) {
+                    f.classList.remove("is-dirty");
+                    location.reload();
+                    return;
+                }
+                saved.forEach(({ el, value, checked, selected }) => {
+                    let changed;
+                    if (el.type === "checkbox" || el.type === "radio") {
+                        changed = el.checked !== checked;
+                        el.checked = checked;
+                    } else if (selected) {
+                        changed = [...el.options].some((o, i) => o.selected !== selected[i]);
+                        [...el.options].forEach((o, i) => { o.selected = selected[i]; });
+                    } else {
+                        changed = el.value !== value;
+                        el.value = value;
+                    }
+                    // les affichages liés (listes, curseurs, sections conditionnelles, résumés) suivent
+                    if (changed) {
+                        el.dispatchEvent(new Event("input", { bubbles: true }));
+                        el.dispatchEvent(new Event("change", { bubbles: true }));
+                    }
+                });
+                autosizeIn(f);
+                check();
+                toast(tr("unsaved.reverted"));
+            });
         });
         const isDirty = () => guarded.some((f) => f.classList.contains("is-dirty"));
         // liens internes : fenêtre de l'app plutôt que la boîte du navigateur
@@ -1769,6 +1998,20 @@
                     const t = val("chat_title_model")?.value || "remote";
                     el.textContent = t === "off" ? tr("settings.sum_titles_off")
                         : t === "chat" ? tr("settings.sum_titles_local") : tr("settings.sum_titles_remote");
+                } else if (el.dataset.foldSum === "conn") {
+                    // fournisseur · modèle (texte affiché des listes, pas la valeur technique)
+                    const label = (n) => { const f = val(n); return f?.tagName === "SELECT" ? f.options[f.selectedIndex]?.text.replace(/^★\s*/, "") || "" : (f?.value || "").trim(); };
+                    el.textContent = [label("chat_provider"), label("chat_model") || tr("settings.sum_conn_nomodel")].filter(Boolean).join(" · ");
+                } else if (el.dataset.foldSum === "memory") {
+                    const r = val("chat_reasoning_effort");
+                    el.textContent = tr("settings.sum_memory", { reasoning: (r?.options[r.selectedIndex]?.text || "").replace(/\s*\(.*\)$/, ""), n: val("chat_memory_threshold")?.value || "" });
+                } else if (el.dataset.foldSum === "klipy") {
+                    const typed = (val("klipy_api_key")?.value || "").trim() !== "";
+                    const saved = document.querySelector("[data-klipy-saved]")?.dataset.klipySaved === "1" && !val("klipy_api_key_clear")?.checked;
+                    el.textContent = typed || saved ? tr("settings.sum_klipy_on") : tr("settings.sum_klipy_off");
+                } else if (el.dataset.foldSum === "lms") {
+                    const idle = document.querySelector('b[data-out="idle"]')?.textContent || "";
+                    el.textContent = [val("lms_single_model")?.checked ? tr("settings.sum_lms_single") : tr("settings.sum_lms_multi"), tr("settings.sum_lms_idle", { idle })].join(" · ");
                 } else if (el.dataset.foldSum === "followup") {
                     const on = val("chat_followup_enabled")?.checked;
                     el.textContent = on
@@ -1853,6 +2096,250 @@
         };
         fromHash();
         window.addEventListener("hashchange", fromHash);
+    }
+
+    /* ------------------------------------------- réglages : mode simple / expert
+       Mode simple : les réglages techniques (data-expert) sont masqués. Le choix est gardé côté serveur.
+       Un lien, une ancre ou un résultat de recherche qui mène à un réglage technique passe en mode expert. */
+    const expertPage = document.querySelector(".settings-page[data-expert-mode]");
+    const expertToggle = document.querySelector("[data-expert-toggle]");
+    const isExpert = () => expertPage?.dataset.expertMode === "1";
+    const setExpert = (on, announce = true) => {
+        if (!expertPage || isExpert() === on) return;
+        expertPage.dataset.expertMode = on ? "1" : "0";
+        if (expertToggle) expertToggle.checked = on;
+        // un onglet technique ouvert alors qu'on repasse en mode simple : retour au premier onglet
+        if (!on && document.querySelector("[data-panel][data-expert]:not([hidden])")) tabsNav?.querySelector(".tab:not([data-expert])")?.click();
+        const body = new FormData();
+        body.append("_token", expertToggle?.dataset.token || "");
+        if (on) body.append("on", "1");
+        fetch(expertToggle?.dataset.url || "/settings/expert", { method: "POST", body, headers: { "X-Requested-With": "XMLHttpRequest" } }).catch(() => {});
+        if (announce) toast(on ? tr("settings.expert_on") : tr("settings.expert_off"));
+    };
+    // l'élément visé est-il un réglage technique ?
+    const needsExpert = (el) => !!el?.closest?.("[data-expert]");
+    if (expertPage) {
+        expertToggle?.addEventListener("change", () => setExpert(expertToggle.checked));
+        const checkHash = () => {
+            const h = (location.hash || "").replace("#", "");
+            const target = h ? (document.getElementById(h) || document.querySelector('[data-panel="' + h + '"]')) : null;
+            if (!isExpert() && needsExpert(target)) setExpert(true);
+        };
+        checkHash();
+        window.addEventListener("hashchange", checkHash);
+        // onglet technique rouvert depuis la dernière visite (sans ancre) en mode simple : premier onglet
+        if (!isExpert() && document.querySelector("[data-panel][data-expert]:not([hidden])")) tabsNav?.querySelector(".tab:not([data-expert])")?.click();
+    }
+
+    /* ------------------------------------------- réglages : recherche
+       Index construit à partir des libellés de la page (champs, interrupteurs, sections, explications « i ») :
+       rien à tenir à jour à part. Un résultat ouvre son onglet, déplie sa section, fait défiler et met le champ en avant. */
+    const ssModal = document.getElementById("settings-search");
+    if (ssModal && tabsNav) {
+        const input = ssModal.querySelector("[data-ss-input]");
+        const list = ssModal.querySelector("[data-ss-results]");
+        const empty = ssModal.querySelector("[data-ss-empty]");
+        const suggest = ssModal.querySelector("[data-ss-suggest]");
+        const norm = (t) => String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[’']/g, " ").replace(/\s+/g, " ").trim();
+        const textOf = (el) => {
+            if (!el) return "";
+            const c = el.cloneNode(true);
+            c.querySelectorAll(".info-btn, .pill, svg, .sr-only, b[data-out]").forEach((x) => x.remove());
+            return c.textContent.replace(/\s+/g, " ").trim();
+        };
+        const infoText = (el) => {
+            const keys = [...(el?.querySelectorAll("[data-info]") || [])].map((b) => b.dataset.info);
+            return keys.map((k) => document.querySelector('template[data-info-body="' + k + '"]')?.content.textContent || "").join(" ");
+        };
+        const tabLabel = (id) => textOf(tabsNav.querySelector('[data-tab="' + id + '"] .tab-long') || tabsNav.querySelector('[data-tab="' + id + '"]'));
+        let index = null;
+        const build = () => {
+            const out = [];
+            const seen = new Set();
+            document.querySelectorAll(".settings-page [data-panel]").forEach((panel) => {
+                const tab = panel.dataset.panel;
+                const add = (labelEl, target, extra = "") => {
+                    const label = textOf(labelEl);
+                    if (!label || label.length > 120 || seen.has(target)) return;
+                    seen.add(target);
+                    const fold = target.closest("details.settings-fold, details.prompt-fold");
+                    const card = target.closest(".settings-card, .backup-card, .card-form");
+                    const sectionEl = fold && fold !== target ? fold.querySelector(".fold-title, .prompt-fold-text strong")
+                        : card?.querySelector(":scope > h3, :scope > .settings-card-title, :scope h3") || null;
+                    const section = sectionEl && !target.contains(sectionEl) ? textOf(sectionEl) : "";
+                    const hint = [...target.querySelectorAll("small, .hint, .fold-sum")].map((x) => x.textContent).join(" ").slice(0, 400)
+                        // choix des listes (« Sombre », « Clair »…) et mots-clés ajoutés à la main (data-ss-keywords)
+                        + " " + [...target.querySelectorAll("select option")].map((o) => o.textContent).join(" ")
+                        + " " + (target.closest("[data-ss-keywords]")?.dataset.ssKeywords || "");
+                    out.push({
+                        label, section, tab, tabName: tabLabel(tab), target,
+                        nLabel: norm(label), nSection: norm(section), nTab: norm(tabLabel(tab)),
+                        nHint: norm(hint + " " + extra + " " + infoText(labelEl.closest(".field, summary, .settings-card-title, h2, h3") || labelEl)),
+                    });
+                };
+                panel.querySelectorAll("details.settings-fold > summary .fold-title").forEach((t) => add(t, t.closest("details")));
+                panel.querySelectorAll("details.prompt-fold > summary strong").forEach((t) => add(t, t.closest("details")));
+                panel.querySelectorAll(".settings-card-title, .settings-card > h3, .backup-card > h3, .settings-sub h2").forEach((t) => add(t, t.closest(".settings-card, .backup-card, .settings-sub") || t));
+                panel.querySelectorAll(".field").forEach((f) => {
+                    const l = f.querySelector(":scope > span, :scope > .field-head > span, :scope > strong, :scope > h3");
+                    if (l) add(l, f);
+                });
+                panel.querySelectorAll("label.check").forEach((c) => add(c.querySelector("span") || c, c));
+                panel.querySelectorAll(".settings-logs-link").forEach((a) => add(a.querySelector("strong"), a, a.querySelector("small")?.textContent || ""));
+            });
+            return out;
+        };
+        const score = (e, words) => {
+            let sc = 0;
+            for (const w of words) {
+                const inLabel = e.nLabel.includes(w);
+                if (!inLabel && !e.nSection.includes(w) && !e.nTab.includes(w) && !e.nHint.includes(w)) return 0;
+                if (inLabel) sc += (" " + e.nLabel).includes(" " + w) ? 6 : 4;
+                else if (e.nSection.includes(w)) sc += 2;
+                else if (e.nTab.includes(w)) sc += 1.5;
+                else sc += 1;
+            }
+            return sc;
+        };
+        // texte avec les mots trouvés surlignés (sans HTML injecté)
+        const marked = (text, words) => {
+            const frag = document.createDocumentFragment();
+            const n = norm(text);
+            if (n.length !== text.length) { frag.append(text); return frag; } // longueurs différentes (ligatures…) : sans surlignage
+            const hits = new Array(text.length).fill(false);
+            words.forEach((w) => { let i = n.indexOf(w); while (w && i >= 0) { for (let k = i; k < i + w.length; k++) hits[k] = true; i = n.indexOf(w, i + 1); } });
+            let i = 0;
+            while (i < text.length) {
+                let j = i;
+                while (j < text.length && hits[j] === hits[i]) j++;
+                if (hits[i]) { const m = document.createElement("mark"); m.textContent = text.slice(i, j); frag.append(m); } else frag.append(text.slice(i, j));
+                i = j;
+            }
+            return frag;
+        };
+        let results = [];
+        let active = -1;
+        const setActive = (k) => {
+            active = k;
+            [...list.children].forEach((li, i) => {
+                li.setAttribute("aria-selected", i === k ? "true" : "false");
+                if (i === k) li.scrollIntoView({ block: "nearest" });
+            });
+            input.setAttribute("aria-activedescendant", k >= 0 ? "ss-opt-" + k : "");
+        };
+        const search = () => {
+            index ??= build();
+            const q = norm(input.value);
+            const words = q.split(" ").filter(Boolean);
+            suggest.hidden = words.length > 0;
+            list.replaceChildren();
+            results = [];
+            if (!words.length) { empty.hidden = true; setActive(-1); return; }
+            results = index.map((e, i) => ({ e, i, s: score(e, words) })).filter((r) => r.s > 0)
+                .sort((a, b) => b.s - a.s || a.i - b.i).slice(0, 30).map((r) => r.e);
+            empty.hidden = results.length > 0;
+            results.forEach((e, k) => {
+                const li = document.createElement("li");
+                li.id = "ss-opt-" + k;
+                li.setAttribute("role", "option");
+                li.className = "ss-item";
+                const strong = document.createElement("strong");
+                strong.append(marked(e.label, words));
+                const small = document.createElement("small");
+                small.textContent = [e.tabName, e.section].filter(Boolean).join(" › ") + (needsExpert(e.target) && !isExpert() ? " · " + tr("settings.expert_badge") : "");
+                li.append(strong, small);
+                li.addEventListener("click", () => go(e));
+                li.addEventListener("mousemove", () => { if (active !== k) setActive(k); });
+                list.appendChild(li);
+            });
+            setActive(results.length ? 0 : -1);
+        };
+        const go = (e) => {
+            modalClose(ssModal);
+            if (needsExpert(e.target) && !isExpert()) setExpert(true); // réglage technique : on l'affiche
+            if (e.target.matches("a[href]")) { location.href = e.target.href; return; }
+            tabsNav.querySelector('[data-tab="' + e.tab + '"]')?.click();
+            for (let d = e.target.closest("details"); d; d = d.parentElement?.closest("details")) d.open = true;
+            if (e.target.tagName === "DETAILS") e.target.open = true;
+            // champ masqué (interrupteur parent éteint) : on montre ce qui le contient
+            let el = e.target;
+            setTimeout(() => {
+                while (el && el.offsetParent === null && el.parentElement) el = el.parentElement;
+                if (!el) return;
+                const offset = (document.querySelector(".topbar")?.offsetHeight || 0) + (tabsNav.offsetHeight || 0) + 24;
+                window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - offset, behavior: "smooth" });
+                el.classList.remove("ss-flash");
+                void el.offsetWidth;
+                el.classList.add("ss-flash");
+                setTimeout(() => el.classList.remove("ss-flash"), 2200);
+                // le clavier ne s'ouvre pas tout seul sur mobile : on ne donne le focus qu'avec un vrai clavier
+                if (!window.matchMedia("(pointer: coarse)").matches) {
+                    el.querySelector("input:not([type=hidden]), select, textarea, summary, button")?.focus({ preventScroll: true });
+                }
+            }, 80);
+        };
+        const open = () => {
+            modalOpen(ssModal);
+            input.value = "";
+            search();
+            setTimeout(() => input.focus(), 30);
+        };
+        document.querySelectorAll("[data-open-settings-search]").forEach((b) => b.addEventListener("click", open));
+        input.addEventListener("input", search);
+        input.addEventListener("keydown", (e) => {
+            if (e.key === "ArrowDown" && results.length) { e.preventDefault(); setActive((active + 1) % results.length); }
+            else if (e.key === "ArrowUp" && results.length) { e.preventDefault(); setActive((active - 1 + results.length) % results.length); }
+            else if (e.key === "Enter") { e.preventDefault(); if (results[active]) go(results[active]); }
+            else if (e.key === "Escape") { e.preventDefault(); modalClose(ssModal); }
+        });
+        ssModal.querySelectorAll("[data-ss-chip]").forEach((c) => c.addEventListener("click", () => {
+            input.value = c.textContent.trim();
+            search();
+            input.focus();
+        }));
+        // « / » ou Ctrl+K (Cmd+K) : ouvre la recherche, sauf pendant une saisie
+        document.addEventListener("keydown", (e) => {
+            if (!ssModal.hidden) return;
+            const typing = e.target.closest?.("input, textarea, select, [contenteditable]");
+            if ((e.key === "/" && !typing && !e.ctrlKey && !e.metaKey && !e.altKey) || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k")) {
+                e.preventDefault();
+                open();
+            }
+        });
+    }
+
+    /* ------------------------------------------- réglages : bilan, une ligne mène à son réglage */
+    document.querySelectorAll("[data-health-go]").forEach((a) => a.addEventListener("click", (e) => {
+        e.preventDefault();
+        const id = a.dataset.healthGo;
+        // même ancre déjà dans l'adresse : hashchange ne viendrait pas, on le déclenche nous-mêmes
+        history.replaceState(null, "", "#" + id);
+        window.dispatchEvent(new HashChangeEvent("hashchange"));
+        const target = document.getElementById(id);
+        if (target) {
+            setTimeout(() => {
+                target.classList.remove("ss-flash");
+                void target.offsetWidth;
+                target.classList.add("ss-flash");
+                setTimeout(() => target.classList.remove("ss-flash"), 2200);
+            }, 400);
+        } else {
+            // un onglet (IA, Sauvegarde) : on remonte jusqu'aux onglets
+            const tabs = document.querySelector("[data-tabs]");
+            if (tabs) window.scrollTo({ top: tabs.getBoundingClientRect().top + window.scrollY - (document.querySelector(".topbar")?.offsetHeight || 0) - 12, behavior: "smooth" });
+        }
+    }));
+
+    /* ------------------------------------------- réglages : point sur l'onglet modifié non enregistré */
+    if (tabsNav) {
+        const paintDirtyTabs = () => {
+            tabsNav.querySelectorAll(".tab").forEach((t) => {
+                const panel = document.querySelector('[data-panel="' + t.dataset.tab + '"]');
+                t.classList.toggle("is-dirty", !!panel?.querySelector("form.is-dirty"));
+            });
+        };
+        document.addEventListener("input", () => setTimeout(paintDirtyTabs, 0));
+        document.addEventListener("change", () => setTimeout(paintDirtyTabs, 0));
     }
 
     /* ------------------------------------------- curseurs des réglages */
@@ -2123,7 +2610,8 @@
         const open = (img) => {
             // une image hors galerie peut s'y rattacher (couverture de la fiche → photos de la fiche)
             const group = img.closest("[data-gallery]") || (img.dataset.galleryOf ? document.querySelector(img.dataset.galleryOf) : null);
-            let imgs = group ? [...group.querySelectorAll("[data-full]")] : [img];
+            // sans les photos en cours de suppression (masquées, « Annuler » encore possible)
+            let imgs = group ? [...group.querySelectorAll("[data-full]")].filter((x) => !x.closest("[hidden]")) : [img];
             // l'image touchée : elle-même, ou la même photo dans la galerie ; sinon en tête de liste
             let start = imgs.indexOf(img);
             if (start < 0) start = imgs.findIndex((x) => x.dataset.full === img.dataset.full);
@@ -2216,7 +2704,8 @@
         btnDelete.addEventListener("click", () => {
             const src = sources[index];
             if (!actions || !src?.dataset.photoId) return;
-            postForm("/photos/" + src.dataset.photoId + "/delete", actions.dataset.deleteConfirm);
+            close();
+            photoDelete(src, actions.dataset.token);
         });
 
         lb.addEventListener("click", (e) => {
@@ -2288,6 +2777,8 @@
         };
 
         btn.addEventListener("click", () => (menu.hidden ? open() : close()));
+        // valeur changée par le code (« Annuler les modifications », import…) : l'affichage suit
+        native.addEventListener("change", sync);
 
         menu.addEventListener("click", (e) => {
             const li = e.target.closest("li[data-value]");
@@ -2615,6 +3106,175 @@
         el.hidden = true;
         document.body.style.overflow = "";
     };
+
+    /* ------------------------------- galerie de la fiche : réordonner, menu d'une photo
+       Souris : glisser une vignette ; clic droit = menu.
+       Doigt : appui long puis glisser = déplacer ; appui long puis lâcher = menu (portrait, déplacer, supprimer).
+       Le portrait reste en tête (couverture) : il ne se déplace pas et on ne dépose rien devant lui. */
+    const sortGal = document.querySelector("[data-photo-sort]");
+    if (sortGal) {
+        const token = sortGal.dataset.token || "";
+        const menu = document.getElementById("photo-menu");
+        const HOLD_MS = 450;
+        let st = null;          // geste en cours
+        let suppress = false;   // le clic qui suit un appui long ou un glisser n'ouvre pas la visionneuse
+        const shots = () => [...sortGal.querySelectorAll(".shot:not(.shot-add)")];
+        const movable = (shot) => shot && !shot.classList.contains("shot-add") && !shot.classList.contains("is-portrait") && !shot.hidden;
+        const order = () => shots().map((sh) => sh.querySelector("img[data-photo-id]")?.dataset.photoId).filter(Boolean);
+        const restoreOrder = (ids) => {
+            const add = sortGal.querySelector(".shot-add");
+            ids.forEach((id) => {
+                const sh = sortGal.querySelector('img[data-photo-id="' + id + '"]')?.closest(".shot");
+                if (sh) sortGal.insertBefore(sh, add);
+            });
+        };
+        const save = async (before) => {
+            const ids = order();
+            if (ids.join(",") === before.join(",")) return;
+            const body = new FormData();
+            body.append("_token", token);
+            ids.forEach((id) => body.append("ids[]", id));
+            try {
+                const res = await fetch(sortGal.dataset.photoSort, { method: "POST", body, headers: { "X-Requested-With": "XMLHttpRequest" } });
+                const d = await res.json().catch(() => ({}));
+                if (!res.ok || !d.ok) throw new Error(d.error || String(res.status));
+                toast(tr("persona.photos_order_saved"));
+            } catch (err) {
+                restoreOrder(before);
+                toast(tr("common.error", { message: err.message }), true);
+            }
+        };
+        const openMenu = (img) => {
+            if (!menu) return;
+            const shot = img.closest(".shot");
+            const list = shots().filter((sh) => !sh.hidden);
+            const movables = list.filter(movable);
+            const at = movables.indexOf(shot);
+            menu.target = img;
+            const thumb = menu.querySelector("[data-photo-menu-thumb]");
+            if (thumb) thumb.src = img.currentSrc || img.src;
+            menu.querySelector('[data-photo-menu="portrait"]').hidden = img.dataset.portrait === "1";
+            menu.querySelector('[data-photo-menu="before"]').hidden = at <= 0;
+            menu.querySelector('[data-photo-menu="after"]').hidden = at < 0 || at >= movables.length - 1;
+            modalOpen(menu);
+            menu.querySelector(".action-row:not([hidden])")?.focus();
+        };
+        menu?.addEventListener("click", (e) => {
+            const btn = e.target.closest("[data-photo-menu]");
+            const img = menu.target;
+            if (!btn || !img) return;
+            const what = btn.dataset.photoMenu;
+            modalClose(menu);
+            if (what === "open") {
+                suppress = false;
+                img.click();
+            } else if (what === "portrait") {
+                const f = document.createElement("form");
+                f.method = "post";
+                f.action = "/photos/" + img.dataset.photoId + "/avatar";
+                f.hidden = true;
+                const t = document.createElement("input");
+                t.type = "hidden";
+                t.name = "_token";
+                t.value = token;
+                f.appendChild(t);
+                document.body.appendChild(f);
+                f.submit();
+            } else if (what === "delete") {
+                photoDelete(img, token);
+            } else if (what === "before" || what === "after") {
+                const before = order();
+                const shot = img.closest(".shot");
+                const movables = shots().filter(movable);
+                const k = movables.indexOf(shot);
+                const other = movables[what === "before" ? k - 1 : k + 1];
+                if (!other) return;
+                if (what === "before") other.before(shot); else other.after(shot);
+                save(before);
+                img.focus();
+            }
+        });
+
+        const startDrag = () => {
+            clearTimeout(st.timer);
+            st.mode = "drag";
+            st.before = order();
+            st.shot.classList.remove("is-held");
+            st.shot.classList.add("is-dragging");
+            sortGal.classList.add("is-sorting");
+        };
+        const finish = (e) => {
+            if (!st || (e && e.pointerId !== st.id)) return;
+            clearTimeout(st.timer);
+            const g = st;
+            st = null;
+            g.shot.classList.remove("is-held", "is-dragging");
+            sortGal.classList.remove("is-sorting");
+            if (g.mode === "drag") {
+                suppress = true;
+                save(g.before);
+            } else if (g.mode === "held" && e?.type === "pointerup") {
+                suppress = true;
+                openMenu(g.img);
+            }
+            if (suppress) setTimeout(() => { suppress = false; }, 350);
+        };
+        sortGal.addEventListener("pointerdown", (e) => {
+            const img = e.target.closest(".shot img[data-photo-id]");
+            if (!img || e.button > 0) return;
+            const shot = img.closest(".shot");
+            st = { img, shot, id: e.pointerId, type: e.pointerType, x: e.clientX, y: e.clientY, mode: "wait" };
+            st.timer = setTimeout(() => {
+                if (!st || st.mode !== "wait") return;
+                st.mode = "held";
+                shot.classList.add("is-held");
+                navigator.vibrate?.(12);
+            }, HOLD_MS);
+        });
+        window.addEventListener("pointermove", (e) => {
+            if (!st || e.pointerId !== st.id) return;
+            const far = Math.hypot(e.clientX - st.x, e.clientY - st.y) > 8;
+            if (st.mode === "wait" && far) {
+                if (st.type === "mouse" && movable(st.shot)) startDrag();
+                else { clearTimeout(st.timer); st = null; return; } // le doigt fait défiler la page
+            } else if (st.mode === "held" && far) {
+                if (!movable(st.shot)) return; // le portrait ne se déplace pas ; lâcher ouvrira le menu
+                startDrag();
+            }
+            if (st?.mode !== "drag") return;
+            e.preventDefault();
+            const over = document.elementFromPoint(e.clientX, e.clientY)?.closest(".shot");
+            if (!over || over === st.shot || !sortGal.contains(over) || !movable(over)) return;
+            // l'ordre dans la page décide du côté : on passe derrière une vignette située après, devant une située avant
+            if (st.shot.compareDocumentPosition(over) & Node.DOCUMENT_POSITION_FOLLOWING) over.after(st.shot);
+            else over.before(st.shot);
+        }, { passive: false });
+        window.addEventListener("pointerup", finish);
+        window.addEventListener("pointercancel", finish);
+        // doigt maintenu : la page ne défile pas pendant qu'on déplace la photo
+        sortGal.addEventListener("touchmove", (e) => { if (st && st.mode !== "wait") e.preventDefault(); }, { passive: false });
+        sortGal.addEventListener("dragstart", (e) => { if (e.target.closest(".shot img")) e.preventDefault(); });
+        sortGal.addEventListener("contextmenu", (e) => {
+            const img = e.target.closest(".shot img[data-photo-id]");
+            if (!img) return;
+            e.preventDefault(); // pas de menu « Enregistrer l'image » du navigateur
+            if (!st || st.type === "mouse") openMenu(img);
+        });
+        sortGal.addEventListener("keydown", (e) => {
+            const img = e.target.closest?.(".shot img[data-photo-id]");
+            if (img && (e.key === "ContextMenu" || (e.shiftKey && e.key === "F10"))) {
+                e.preventDefault();
+                openMenu(img);
+            }
+        });
+        // le clic qui suit le geste : ni visionneuse, ni fermeture du menu tout juste ouvert (il tombe sur son fond)
+        document.addEventListener("click", (e) => {
+            if (!suppress) return;
+            suppress = false;
+            e.preventDefault();
+            e.stopImmediatePropagation();
+        }, true);
+    }
 
     /* liste des discussions : appui long (mobile), clic droit ou « ⋯ » → menu d'actions */
     const convSheet = document.getElementById("conv-actions");
@@ -3740,7 +4400,7 @@
             }
         };
 
-        /* le modèle peut être chargé avec une autre fenêtre que celle de cette discussion
+        /* le modèle peut être chargé avec une fenêtre plus petite que celle de cette discussion
            (autre fiche, fenêtre modifiée depuis) : on demande s'il faut le purger pour s'adapter */
         const wantCtx = parseInt(chat.dataset.ctxWanted || "0", 10);
         const checkCtxWindow = async () => {
@@ -3748,7 +4408,9 @@
             const d = await fetchStatus();
             if (!d || !d.ok) return;
             const inst = (d.loaded || []).find((l) => l.key === d.wanted || l.id === d.wanted);
-            if (!inst || !Number(inst.ctx) || Number(inst.ctx) === wantCtx) return;
+            // chargé avec une fenêtre égale ou plus grande : l'historique, découpé à la taille de la discussion,
+            // y tient ; purger ne ferait que recharger le modèle (et relancer la question avec une autre fiche)
+            if (!inst || !Number(inst.ctx) || Number(inst.ctx) >= wantCtx) return;
             document.dispatchEvent(new CustomEvent("pv:ctx-ask", {
                 detail: { kind: "chat", name: d.wanted, old: Number(inst.ctx), new: wantCtx },
             }));

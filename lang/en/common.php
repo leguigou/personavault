@@ -6,7 +6,7 @@ return [
     '_name' => 'English',
 
     // --- context window ("purge the model?" modal)
-    'ctx_purge.title'  => 'Model loaded with another window',
+    'ctx_purge.title'  => 'Model window too small',
     'ctx_purge.hint'   => 'The model picks up the new window the next time it loads. Without purging, it keeps the old value until it is unloaded.',
     'ctx_purge.purge'  => 'Purge the model',
     'ctx_purge.later'  => 'Later',
@@ -66,4 +66,7 @@ return [
     'js.unsaved.stay'         => 'Stay on this page',
     'js.unsaved.leave'        => 'Leave without saving',
     'js.chat.jump'            => 'Jump to the latest message',
+    'js.unsaved.revert' => 'Undo',
+    'js.unsaved.revert_title' => 'Undo changes: back to the saved values',
+    'js.unsaved.reverted' => 'Changes undone.',
 ];

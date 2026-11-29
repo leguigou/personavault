@@ -15,8 +15,6 @@ return [
     'relationship.resolved' => 'Resolved',
     'relationship.active' => 'Ongoing',
     'relationship.delete' => 'Delete this entry',
-    'relationship.delete_action' => 'Delete',
-    'relationship.delete_confirm' => 'Delete this relationship entry?',
     'relationship.source' => 'View the exchange',
     'relationship.edit' => 'Edit',
     'relationship.type' => 'Type',
@@ -24,4 +22,9 @@ return [
     'relationship.saved' => 'Relationship saved.',
     'relationship.invalid' => 'Choose a type and enter some text.',
     'logs.purpose.relationship' => 'Relationship analysis',
+    'relationship.settings_title' => 'Settings',
+    'relationship.entries_title' => 'Agreements, changes, disagreements',
+    'relationship.entries_empty' => 'Nothing yet. Items appear as you chat (automatic evolution) or when you add them.',
+    'relationship.add_action' => 'Add',
+    'relationship.deleted' => 'Item deleted.',
 ];

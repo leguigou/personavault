@@ -1406,6 +1406,84 @@ try {
     $check($missing === [], 'chaque couleur proposée a sa palette dans app.css');
     $check(str_contains($css, 'html[data-mode="light"]') && str_contains($css, 'html[data-mode="auto"]'), 'modes clair et automatique présents dans app.css');
     $check(isset(UI_THEME_COLORS['dark'], UI_THEME_COLORS['light']), 'couleur de barre du navigateur pour chaque mode');
+
+    echo PHP_EOL . '— Fiche sur mobile : attributs en lignes, purge de contexte' . PHP_EOL;
+    $m = meta_from_post(['meta_rows' => '1', 'meta_k' => ['Âge', '', '  Ville:natale ', '', 'Note'], 'meta_v' => ['32', '', 'Lyon', 'seule', '']]);
+    $check($m === [['k' => 'Âge', 'v' => '32'], ['k' => 'Ville natale', 'v' => 'Lyon'], ['k' => 'seule', 'v' => ''], ['k' => 'Note', 'v' => '']],
+        'attributs en lignes : lignes vides ignorées, « : » retiré du nom, valeur seule gardée');
+    $check(meta_from_post(['meta' => "Âge: 30\nStyle: doux"]) === [['k' => 'Âge', 'v' => '30'], ['k' => 'Style', 'v' => 'doux']],
+        'attributs en texte « Clé: valeur » toujours acceptés (import, anciens formulaires)');
+    $check(count(meta_from_post(['meta_rows' => '1', 'meta_k' => array_fill(0, 30, 'k'), 'meta_v' => array_fill(0, 30, 'v')])) === 20, 'attributs : 20 au plus');
+    $check(meta_from_post(['meta_rows' => '1']) === [], 'attributs : toutes les lignes retirées = aucun attribut');
+    $check(parse_meta(meta_to_text($m)) === $m, 'attributs en lignes : relus à l’identique par le format texte');
+    unset($_SESSION['ctx_purge_ask']);
+    ctx_purge_ask('Lina', 40960, 32768);
+    $check(ctx_purge_ask_read() === null, 'fenêtre réduite : pas de purge proposée (le modèle chargé, plus grand, suffit)');
+    ctx_purge_ask('Lina', 16384, 32768);
+    $check((ctx_purge_ask_read()['new'] ?? 0) === 32768, 'fenêtre agrandie : purge proposée');
+    $_SESSION['flash'] = [];
+    $_SERVER['HTTP_X_PV_QUIET'] = '1';
+    flash('ok', 'Élément supprimé.');
+    flash('error', 'Échec');
+    unset($_SERVER['HTTP_X_PV_QUIET']);
+    $check(array_column($_SESSION['flash'], 'type') === ['error'], 'suppression différée (« Annuler ») : pas de message de réussite laissé pour la page suivante, les erreurs restent');
+    $_SESSION['flash'] = [];
+    $js = (string) file_get_contents(dirname(__DIR__) . '/public/assets/app.js');
+    $check(str_contains($js, 'Number(inst.ctx) >= wantCtx'), 'discussion : purge proposée seulement si le modèle est chargé avec une fenêtre plus petite');
+
+    echo PHP_EOL . '— GIF variés (KLIPY)' . PHP_EOL;
+    $check(klipy_shuffle(), 'GIF : variété active par défaut');
+    $check(count(array_filter(CHAT_GIF_QUERIES, static fn (array $q) => count($q) >= 5)) === count(CHAT_GIF_QUERIES)
+        && array_keys(CHAT_GIF_MOOD_HINTS) === array_keys(CHAT_GIF_QUERIES), 'GIF : au moins 5 recherches par émotion, chacune expliquée au modèle');
+    $first = static fn (int $pid, int $pick) => klipy_queries_for('celebrate', $pid, static fn ($min, $max) => min($max, $pick))[0];
+    $check(klipy_queries_for('celebrate', 7, static fn ($a, $b) => 0) === klipy_queries_for('celebrate', 7, static fn ($a, $b) => 0), 'GIF : les « goûts » d’un persona sont stables');
+    $tops = [];
+    foreach (range(1, 12) as $pid) {
+        $tops[] = $first($pid, 0);
+    }
+    $check(count(array_unique($tops)) >= 3, 'GIF : des personas différents ne cherchent pas les mêmes mots (' . count(array_unique($tops)) . ' recherches de tête sur 12 personas)');
+    $q = klipy_queries_for('wink', 3);
+    $check(count($q) === count(CHAT_GIF_QUERIES['wink']) && !array_diff(CHAT_GIF_QUERIES['wink'], $q), 'GIF : toutes les variantes restent disponibles en secours');
+    [$fresh, $other] = klipy_pick_url(['a', 'b', 'c', 'd'], ['a'], ['b', 'c'], static fn ($min, $max) => $min);
+    $check($fresh === 'd' && $other === 'b', 'GIF : jamais un média déjà vu dans la conversation, de préférence un inédit partout');
+    [$fresh, $other] = klipy_pick_url(['a', 'b'], ['a'], ['b']);
+    $check($fresh === '' && $other === 'b', 'GIF : à défaut d’inédit partout, un média au moins inédit dans la conversation');
+    $picked = [];
+    for ($i = 0; $i < 40; $i++) {
+        $picked[klipy_pick_url(['u1', 'u2', 'u3', 'u4', 'u5'], [], [])[0]] = true;
+    }
+    $check(count($picked) >= 3, 'GIF : le résultat est tiré au hasard dans la page, plus toujours le premier');
+    $moods = [];
+    for ($i = 0; $i < 40; $i++) {
+        $moods[klipy_requested_media('Envoie-moi un gif')[1] ?? ''] = true;
+    }
+    $check(count($moods) >= 3 && !array_diff(array_keys($moods), CHAT_GIF_LIGHT_MOODS), 'GIF : une demande vague tire une émotion légère au hasard');
+    $check(klipy_requested_media('Envoie un gif avec un bisou')[1] === 'love' && klipy_requested_media('montre un gif qui boude')[1] === 'pout'
+        && klipy_requested_media('envoie un gif en attendant')[1] !== 'love', 'GIF : nouvelles émotions reconnues dans une demande');
+
+    echo PHP_EOL . '— Réglages : bilan' . PHP_EOL;
+    $byId = static fn (array $items): array => array_column($items, null, 'id');
+    $h = $byId(settings_health(['base_url' => 'http://localhost:1234/v1', 'model' => 'qwen'], []));
+    $check($h['chat']['state'] === 'ko' && $h['chat']['go'] === 'conn', 'bilan : serveur de discussion injoignable = bloquant, lien vers la connexion');
+    $h = $byId(settings_health(['base_url' => 'http://localhost:1234/v1', 'model' => 'qwen'], ['gemma', 'qwen']));
+    $check($h['chat']['state'] === 'ok', 'bilan : modèle proposé par le serveur = OK');
+    $h = $byId(settings_health(['base_url' => 'http://localhost:1234/v1', 'model' => 'absent'], ['gemma']));
+    $check($h['chat']['state'] === 'warn', 'bilan : modèle choisi absent du serveur = à vérifier');
+    $h = $byId(settings_health(['base_url' => 'http://localhost:1234/v1', 'model' => ''], ['gemma']));
+    $check($h['chat']['state'] === 'ok', 'bilan : sans modèle choisi, le choix automatique suffit');
+    $oldBackup = setting('backup_last_at', '');
+    set_setting('backup_last_at', '');
+    $check($byId(settings_health([], []))['backup']['state'] === 'warn', 'bilan : sauvegarde jamais faite = à vérifier');
+    set_setting('backup_last_at', gmdate('Y-m-d H:i:s', time() - 40 * 86400));
+    $check($byId(settings_health([], []))['backup']['state'] === 'warn', 'bilan : sauvegarde de plus de 30 jours = à vérifier');
+    set_setting('backup_last_at', gmdate('Y-m-d H:i:s', time() - 3600));
+    $check($byId(settings_health([], []))['backup']['state'] === 'ok', 'bilan : sauvegarde récente = OK');
+    set_setting('backup_last_at', $oldBackup);
+    $oldFu = setting('chat_followup_enabled', '1');
+    set_setting('chat_followup_enabled', '0');
+    $check($byId(settings_health([], []))['followup']['state'] === 'off', 'bilan : messages spontanés désactivés = gris, pas une alerte');
+    set_setting('chat_followup_enabled', $oldFu);
+    $check(settings_health_issues([['state' => 'ok'], ['state' => 'warn'], ['state' => 'ko'], ['state' => 'off']]) === 2, 'bilan : seuls les avertissements et blocages comptent');
 } catch (Throwable $e) {
     echo '  ÉCHEC exception : ' . get_class($e) . ': ' . $e->getMessage() . ' @ ' . $e->getFile() . ':' . $e->getLine() . PHP_EOL;
     $failures++;

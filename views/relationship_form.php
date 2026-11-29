@@ -12,11 +12,11 @@
     </label>
     <label class="field">
         <span><?= e(t('relationship.content')) ?></span>
-        <textarea class="input" name="content" rows="2" maxlength="400" required><?= e($entry['content'] ?? '') ?></textarea>
+        <textarea class="input" name="content" rows="2" maxlength="400" required data-autosize><?= e($entry['content'] ?? '') ?></textarea>
     </label>
     <label class="check" data-relationship-conflict <?= ($entry['kind'] ?? '') !== 'conflict' ? 'hidden' : '' ?>>
         <input type="checkbox" name="resolved" value="1" <?= !empty($entry['resolved']) ? 'checked' : '' ?>>
         <span><?= e(t('relationship.resolved')) ?></span>
     </label>
-    <div class="form-actions"><button class="btn btn-primary" type="submit"><?= e(t('relationship.save')) ?></button></div>
+    <div class="form-actions"><button class="btn btn-primary" type="submit"><?= e($entry ? t('relationship.save') : t('relationship.add_action')) ?></button></div>
 </form>

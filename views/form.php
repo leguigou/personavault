@@ -6,7 +6,10 @@ $name     = $isEdit ? (string) $persona['name'] : '';
 $tagline  = $isEdit ? (string) $persona['tagline'] : '';
 $desc     = $isEdit ? (string) $persona['description'] : '';
 $tagsIn   = $isEdit ? implode(', ', array_map('strval', json_list($persona['tags']))) : '';
-$metaIn   = $isEdit ? meta_to_text(json_list($persona['meta'])) : '';
+$metaRows = $isEdit ? array_values(array_filter(json_list($persona['meta']), static fn ($r) => is_array($r) && isset($r['k']))) : [];
+if ($metaRows === []) {
+    $metaRows[] = ['k' => '', 'v' => '']; // une ligne vide prête à remplir
+}
 $avatar   = $isEdit ? (string) $persona['avatar'] : '';
 $hue      = hue_for($name !== '' ? $name : 'persona');
 $action   = $isEdit ? '/p/' . $slug : '/p';
@@ -55,9 +58,21 @@ $action   = $isEdit ? '/p/' . $slug : '/p';
     <?php endif; ?>
 
     <!-- data-dirty-guard : barre « Enregistrer » collée en bas dès qu'on modifie, alerte si on quitte sans enregistrer -->
+    <?php if ($isEdit): ?>
+        <!-- sommaire collé sous la barre du haut : saute directement à une partie du formulaire (long sur mobile) -->
+        <nav class="fsec-nav" aria-label="<?= e(t('form.sec_nav')) ?>">
+            <a href="#sec-identity"><?= e(t('form.sec_identity')) ?></a>
+            <a href="#sec-attributes"><?= e(t('form.sec_attributes')) ?></a>
+            <a href="#sec-character"><?= e(t('character.title')) ?></a>
+            <a href="#ia"><?= e(t('form.sec_settings')) ?></a>
+        </nav>
+    <?php endif; ?>
+
     <form class="card-form" method="post" action="<?= e($action) ?>" enctype="multipart/form-data" data-dirty-guard>
         <input type="hidden" name="_token" value="<?= e(csrf_token()) ?>">
 
+        <section class="fsec" id="sec-identity" aria-labelledby="sec-identity-title">
+        <h2 class="fsec-title" id="sec-identity-title"><?= e(t('form.sec_identity')) ?></h2>
         <div class="avatar-picker">
             <div class="avatar-preview" id="avatar-preview" style="--hue: <?= $hue ?>">
                 <?php if ($avatar): ?>
@@ -88,23 +103,43 @@ $action   = $isEdit ? '/p/' . $slug : '/p';
 
         <label class="field">
             <span><?= e(t('form.description')) ?></span>
-            <textarea class="input" name="description" rows="4" placeholder="<?= e(t('form.description_placeholder')) ?>"><?= e($desc) ?></textarea>
+            <textarea class="input" name="description" rows="4" data-autosize placeholder="<?= e(t('form.description_placeholder')) ?>"><?= e($desc) ?></textarea>
         </label>
+        </section>
 
+        <section class="fsec" id="sec-attributes" aria-labelledby="sec-attributes-title">
+        <h2 class="fsec-title" id="sec-attributes-title"><?= e(t('form.sec_attributes')) ?></h2>
         <label class="field">
             <span><?= e(t('form.tags')) ?></span>
             <input class="input" name="tags" value="<?= e($tagsIn) ?>" placeholder="<?= e(t('form.tags_placeholder')) ?>">
             <small><?= e(t('form.tags_hint')) ?></small>
         </label>
 
-        <label class="field">
-            <span><?= e(t('form.meta')) ?></span>
-            <textarea class="input" name="meta" rows="4" placeholder="<?= str_replace("\n", '&#10;', e(t('form.meta_placeholder'))) ?>"><?= e($metaIn) ?></textarea>
+        <!-- attributs : une ligne « nom / valeur » par attribut, plus simple au doigt qu'un texte « Clé: valeur » -->
+        <div class="field meta-edit" data-meta-edit role="group" aria-labelledby="meta-label">
+            <span id="meta-label"><?= e(t('form.meta')) ?></span>
+            <input type="hidden" name="meta_rows" value="1">
+            <div class="meta-rows" data-meta-rows>
+                <?php foreach ($metaRows as $row): ?>
+                    <div class="meta-row">
+                        <input class="input meta-k" name="meta_k[]" value="<?= e((string) $row['k']) ?>" maxlength="40" placeholder="<?= e(t('form.meta_key_placeholder')) ?>" aria-label="<?= e(t('form.meta_key')) ?>" autocapitalize="sentences">
+                        <input class="input meta-v" name="meta_v[]" value="<?= e((string) ($row['v'] ?? '')) ?>" maxlength="300" placeholder="<?= e(t('form.meta_value_placeholder')) ?>" aria-label="<?= e(t('form.meta_value')) ?>">
+                        <button type="button" class="meta-del" data-meta-del aria-label="<?= e(t('form.meta_remove')) ?>" title="<?= e(t('form.meta_remove')) ?>">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+                        </button>
+                    </div>
+                <?php endforeach; ?>
+            </div>
+            <button type="button" class="btn btn-ghost btn-sm meta-add" data-meta-add data-max="20">
+                <svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+                <?= e(t('form.meta_add')) . "\n" ?>
+            </button>
             <small><?= e(t('form.meta_hint')) ?></small>
-        </label>
+        </div>
+        </section>
 
-        <div class="field" data-level-control>
-            <h3><?= e(t('character.title')) ?></h3>
+        <section class="fsec field" id="sec-character" data-level-control aria-labelledby="sec-character-title">
+            <h2 class="fsec-title" id="sec-character-title"><?= e(t('character.title')) ?></h2>
             <small><?= e(t('character.persona_help')) ?></small>
             <?php $fidelity = (int) ($persona['fidelity'] ?? CHAT_FIDELITY_DEFAULT); ?>
             <label>
@@ -112,12 +147,12 @@ $action   = $isEdit ? '/p/' . $slug : '/p';
                 <input class="input" type="range" name="fidelity" min="0" max="100" value="<?= $fidelity ?>" data-level-slider>
             </label>
             <small><?= e(t('character.fidelity_help')) ?></small>
-        </div>
+        </section>
 
         <?php if ($isEdit): ?>
-            <div class="persona-ai" id="ia">
+            <section class="fsec persona-ai" id="ia" aria-labelledby="ia-title">
                 <div class="persona-ai-head">
-                    <h3><?= e(t('form.ai_title')) ?></h3>
+                    <h2 class="fsec-title" id="ia-title"><?= e(t('form.ai_title')) ?></h2>
                     <p class="hint"><?= e(t('form.ai_hint')) ?></p>
                 </div>
 
@@ -142,16 +177,26 @@ $action   = $isEdit ? '/p/' . $slug : '/p';
                     <?php endif; ?>
                 </div>
 
-                <label class="field">
-                    <span><?= e(t('settings.chat.reasoning')) ?></span>
-                    <select class="input" name="reasoning_effort">
-                        <option value=""><?= e(t('chat.reasoning_global')) ?></option>
-                        <?php foreach (chat_reasoning_labels() as $effort => $label): ?>
-                            <option value="<?= $effort ?>" <?= $persona['reasoning_effort'] === $effort ? 'selected' : '' ?>><?= e($label) ?></option>
-                        <?php endforeach; ?>
-                    </select>
-                    <small><?= e(t('settings.chat.reasoning_help')) ?></small>
-                </label>
+                <div class="field">
+                    <div class="field-head">
+                        <span><?= e(t('form.directive')) ?></span>
+                        <button type="button" class="mini-link" data-ai-directive
+                                data-url="/p/<?= e((string) $persona['slug']) ?>/ai-directive"
+                                data-token="<?= e(csrf_token()) ?>"><?= e(t('form.directive_ai')) ?></button>
+                    </div>
+                    <textarea class="input" name="directive" rows="3" data-directive data-autosize
+                              placeholder="<?= e(t('form.directive_placeholder')) ?>"><?= e((string) $persona['directive']) ?></textarea>
+                    <small><?= e(t('form.directive_hint')) ?></small>
+                </div>
+
+                <div class="field">
+                    <input type="hidden" name="web_search_present" value="1">
+                    <label class="check">
+                        <input type="checkbox" name="web_search" value="1" <?= (int) ($persona['web_search'] ?? 1) === 1 ? 'checked' : '' ?>>
+                        <span><?= e(t('form.web_search')) ?></span>
+                    </label>
+                    <small><?= e(t('form.web_search_help')) ?></small>
+                </div>
 
                 <div class="klipy-options" role="group" aria-label="<?= e(t('chat.klipy_formats')) ?>">
                     <strong><?= e(t('chat.klipy_formats')) ?></strong>
@@ -164,44 +209,43 @@ $action   = $isEdit ? '/p/' . $slug : '/p';
                     <?php endforeach; ?>
                 </div>
 
-                <div class="field">
-                    <input type="hidden" name="web_search_present" value="1">
-                    <label class="check">
-                        <input type="checkbox" name="web_search" value="1" <?= (int) ($persona['web_search'] ?? 1) === 1 ? 'checked' : '' ?>>
-                        <span><?= e(t('form.web_search')) ?></span>
-                    </label>
-                    <small><?= e(t('form.web_search_help')) ?></small>
-                </div>
-
-                <div class="row2">
+                <!-- réglages techniques, rarement modifiés : repliés pour garder le formulaire court -->
+                <details class="fsec-more">
+                    <summary>
+                        <span><strong><?= e(t('form.advanced')) ?></strong><small><?= e(t('form.advanced_hint')) ?></small></span>
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                    </summary>
+                    <div class="fsec-more-body">
                     <label class="field">
-                        <span><?= e(t('form.temperature')) ?></span>
-                        <input class="input" type="number" name="temperature" step="0.01" min="0" max="2" value="<?= e((string) $persona['temperature']) ?>">
-                        <small><?= e(t('form.temperature_hint')) ?></small>
+                        <span><?= e(t('settings.chat.reasoning')) ?></span>
+                        <select class="input" name="reasoning_effort">
+                            <option value=""><?= e(t('chat.reasoning_global')) ?></option>
+                            <?php foreach (chat_reasoning_labels() as $effort => $label): ?>
+                                <option value="<?= $effort ?>" <?= $persona['reasoning_effort'] === $effort ? 'selected' : '' ?>><?= e($label) ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                        <small><?= e(t('settings.chat.reasoning_help')) ?></small>
                     </label>
-                    <label class="field">
-                        <span><?= e(t('form.max_tokens')) ?></span>
-                        <input class="input" type="number" name="max_tokens" step="1" min="64" max="4096" value="<?= (int) $persona['max_tokens'] ?>">
-                    </label>
-                </div>
 
-                <label class="field">
-                    <span><?= e(t('form.context_window')) ?></span>
-                    <input class="input" type="number" name="context_window" step="1024" min="2048" max="131072" value="<?= (int) $persona['context_window'] ?>">
-                </label>
-
-                <div class="field">
-                    <div class="field-head">
-                        <span><?= e(t('form.directive')) ?></span>
-                        <button type="button" class="mini-link" data-ai-directive
-                                data-url="/p/<?= e((string) $persona['slug']) ?>/ai-directive"
-                                data-token="<?= e(csrf_token()) ?>"><?= e(t('form.directive_ai')) ?></button>
+                    <div class="row2">
+                        <label class="field">
+                            <span><?= e(t('form.temperature')) ?></span>
+                            <input class="input" type="number" name="temperature" step="0.01" min="0" max="2" value="<?= e((string) $persona['temperature']) ?>">
+                            <small><?= e(t('form.temperature_hint')) ?></small>
+                        </label>
+                        <label class="field">
+                            <span><?= e(t('form.max_tokens')) ?></span>
+                            <input class="input" type="number" name="max_tokens" step="1" min="64" max="4096" value="<?= (int) $persona['max_tokens'] ?>">
+                        </label>
                     </div>
-                    <textarea class="input" name="directive" rows="3" data-directive
-                              placeholder="<?= e(t('form.directive_placeholder')) ?>"><?= e((string) $persona['directive']) ?></textarea>
-                    <small><?= e(t('form.directive_hint')) ?></small>
-                </div>
-            </div>
+
+                    <label class="field">
+                        <span><?= e(t('form.context_window')) ?></span>
+                        <input class="input" type="number" name="context_window" step="1024" min="2048" max="131072" value="<?= (int) $persona['context_window'] ?>">
+                    </label>
+                    </div>
+                </details>
+            </section>
         <?php endif; ?>
 
         <div class="form-actions save-bar">

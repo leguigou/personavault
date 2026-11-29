@@ -15,8 +15,6 @@ return [
     'relationship.resolved' => 'Resuelto',
     'relationship.active' => 'En curso',
     'relationship.delete' => 'Eliminar este elemento',
-    'relationship.delete_action' => 'Eliminar',
-    'relationship.delete_confirm' => '¿Eliminar este elemento de la relación?',
     'relationship.source' => 'Ver el intercambio',
     'relationship.edit' => 'Editar',
     'relationship.type' => 'Tipo',
@@ -24,4 +22,9 @@ return [
     'relationship.saved' => 'Relación guardada.',
     'relationship.invalid' => 'Elige un tipo y escribe un texto.',
     'logs.purpose.relationship' => 'Evolución de la relación',
+    'relationship.settings_title' => 'Ajustes',
+    'relationship.entries_title' => 'Acuerdos, evoluciones, desacuerdos',
+    'relationship.entries_empty' => 'Nada por ahora. Los elementos aparecen al conversar (evolución automática) o cuando los añades.',
+    'relationship.add_action' => 'Añadir',
+    'relationship.deleted' => 'Elemento eliminado.',
 ];

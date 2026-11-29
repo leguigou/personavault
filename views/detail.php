@@ -62,7 +62,7 @@ $token    = csrf_token();
             <?php if ($latestConversation > 0): ?>
                 <div class="round-act">
                     <a class="round-btn is-main" href="/chat/<?= $latestConversation ?>" aria-labelledby="act-chat"><?= $chatIcon ?></a>
-                    <span class="round-label" id="act-chat"><?= e(t('persona.resume_chat')) ?></span>
+                    <span class="round-label" id="act-chat" title="<?= e(t('persona.resume_chat')) ?>"><?= e(t('persona.act_resume')) ?></span>
                 </div>
             <?php elseif (!$isArch): ?>
                 <form method="post" action="/chat" class="round-act">
@@ -70,14 +70,14 @@ $token    = csrf_token();
                     <input type="hidden" name="persona_id" value="<?= (int) $persona['id'] ?>">
                     <input type="hidden" name="resume" value="1">
                     <button class="round-btn is-main" type="submit" aria-labelledby="act-chat"><?= $chatIcon ?></button>
-                    <span class="round-label" id="act-chat"><?= e(t('persona.chat')) ?></span>
+                    <span class="round-label" id="act-chat"><?= e(t('persona.act_chat')) ?></span>
                 </form>
             <?php endif; ?>
             <div class="round-act">
                 <a class="round-btn" href="/p/<?= e($persona['slug']) ?>/relationship" aria-labelledby="act-relationship">
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.4-7-9a4 4 0 0 1 7-2.6A4 4 0 0 1 19 11c0 4.6-7 9-7 9Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
                 </a>
-                <span class="round-label" id="act-relationship"><?= e(t('relationship.title')) ?></span>
+                <span class="round-label" id="act-relationship" title="<?= e(t('relationship.title')) ?>"><?= e(t('persona.act_relationship')) ?></span>
             </div>
             <div class="round-act">
                 <a class="round-btn" href="/p/<?= e($persona['slug']) ?>/edit" aria-describedby="act-edit">
@@ -206,6 +206,41 @@ $token    = csrf_token();
     </div>
 </div>
 
+<!-- menu d'une photo (appui long ou clic droit sur une vignette) -->
+<div class="modal action-sheet" id="photo-menu" data-modal hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="photo-menu-title">
+        <header class="modal-head">
+            <div class="photo-menu-head">
+                <img alt="" data-photo-menu-thumb>
+                <h2 id="photo-menu-title"><?= e(t('persona.photo_menu_title')) ?></h2>
+            </div>
+            <button type="button" class="icon-btn btn-close" data-close-modal aria-label="<?= e(t('common.close')) ?>">&times;</button>
+        </header>
+        <div class="action-list">
+            <button type="button" class="action-row" data-photo-menu="open">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                <span><strong><?= e(t('persona.photo_menu_open')) ?></strong></span>
+            </button>
+            <button type="button" class="action-row" data-photo-menu="portrait">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.5 14.6 9.6l5.6.8-4.1 3.9 1 5.6-5.1-2.7-5 2.7 1-5.6L3.9 10.4l5.6-.8L12 4.5Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>
+                <span><strong><?= e(t('persona.photo_menu_portrait')) ?></strong></span>
+            </button>
+            <button type="button" class="action-row" data-photo-menu="before">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                <span><strong><?= e(t('persona.photo_menu_before')) ?></strong></span>
+            </button>
+            <button type="button" class="action-row" data-photo-menu="after">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                <span><strong><?= e(t('persona.photo_menu_after')) ?></strong></span>
+            </button>
+            <button type="button" class="action-row is-danger" data-photo-menu="delete">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 7h12M9 7V5h6v2m-8 0 1 13h8l1-13" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>
+                <span><strong><?= e(t('persona.photo_menu_delete')) ?></strong></span>
+            </button>
+        </div>
+    </div>
+</div>
+
 <div class="detail-cols">
     <section class="panel">
         <header class="panel-head">
@@ -219,9 +254,16 @@ $token    = csrf_token();
         <p class="hint paste-hint only-pointer">
             <?= t('persona.paste_hint_html'), "\n" ?>
         </p>
+        <?php if (count($photos) > 1): ?>
+            <!-- réorganiser : glisser (souris) ou appui long puis glisser (doigt) ; appui long seul = menu de la photo -->
+            <p class="hint paste-hint only-pointer"><?= e(t('persona.photos_sort_hint_pointer')) ?></p>
+            <p class="hint paste-hint only-touch"><?= e(t('persona.photos_sort_hint_touch')) ?></p>
+        <?php elseif ($photos): ?>
+            <p class="hint paste-hint only-touch"><?= e(t('persona.photos_menu_hint_touch')) ?></p>
+        <?php endif; ?>
 
         <div class="gallery" id="persona-gallery" data-gallery data-gallery-name="<?= e(slugify((string) $persona['name'])) ?>"
-             data-photo-actions data-token="<?= e($token) ?>" data-delete-confirm="<?= e(t('persona.photo_delete_confirm')) ?>">
+             data-photo-actions data-token="<?= e($token) ?>" data-photo-sort="/p/<?= e($persona['slug']) ?>/photos-order">
                 <?php
                 // la photo de portrait (étoile) passe en tête ; les autres gardent leur ordre
                 $galleryPhotos = $photos;
@@ -255,6 +297,10 @@ $token    = csrf_token();
     </section>
 
     <aside class="panel panel-side">
+        <header class="panel-head panel-head-mini">
+            <h2><?= e(t('form.meta')) ?></h2>
+            <a class="mini" href="/p/<?= e($persona['slug']) ?>/edit#sec-attributes" aria-label="<?= e(t('persona.meta_edit')) ?>" title="<?= e(t('persona.meta_edit')) ?>"><?= e(t('persona.edit')) ?></a>
+        </header>
         <?php if ($meta): ?>
             <dl class="metas">
                 <?php foreach ($meta as $row): ?>
@@ -290,8 +336,9 @@ $token    = csrf_token();
         <h2><?= e(t('persona.prompts_title')) ?> <span class="count"><?= count($prompts) ?></span></h2>
         <div class="prompt-tools">
             <a class="btn btn-ghost btn-sm" href="/p/<?= e(rawurlencode($persona['slug'])) ?>/prompt-audit"><?= e(t('persona.audit.title')) ?></a>
-            <a class="btn btn-ghost btn-sm" href="/p/<?= e(rawurlencode($persona['slug'])) ?>/harness"><?= e(t('harness.open')) ?></a>
-            <a class="btn btn-ghost btn-sm" href="/p/<?= e(rawurlencode($persona['slug'])) ?>/psy"><?= e(t('psy.open')) ?></a>
+            <!-- aussi dans « Plus » : masqués sur mobile pour garder une seule rangée de boutons -->
+            <a class="btn btn-ghost btn-sm hide-mobile" href="/p/<?= e(rawurlencode($persona['slug'])) ?>/harness"><?= e(t('harness.open')) ?></a>
+            <a class="btn btn-ghost btn-sm hide-mobile" href="/p/<?= e(rawurlencode($persona['slug'])) ?>/psy"><?= e(t('psy.open')) ?></a>
             <button class="btn btn-ghost btn-sm" type="button" data-prompt-new>
                 <svg viewBox="0 0 24 24" class="ico"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
                 <?= e(t('persona.add')), "\n" ?>
@@ -329,7 +376,7 @@ $token    = csrf_token();
 
     <!-- éditeur de prompt (piste G) : grande fenêtre, pour modifier comme pour ajouter -->
     <div class="modal prompt-editor" id="prompt-editor" data-modal hidden
-         data-new-action="/p/<?= e($persona['slug']) ?>/prompts" data-delete-confirm="<?= e(t('persona.prompt_delete_confirm')) ?>"
+         data-new-action="/p/<?= e($persona['slug']) ?>/prompts"
          data-label-new="<?= e(t('persona.prompt_new_title')) ?>" data-label-edit="<?= e(t('persona.prompt_edit_title')) ?>">
         <form method="post" class="modal-card pe-card" role="dialog" aria-modal="true" aria-labelledby="pe-heading" data-pe-form>
             <input type="hidden" name="_token" value="<?= e($token) ?>">

@@ -154,6 +154,39 @@ await post('/p/smoke-test/archive');
 await post('/p/smoke-test/archive', {}, '/p/smoke-test/archive (2)');
 await post('/p/smoke-test/prompts', { title: 'P', kind: 'image', body: 'un prompt' });
 await post('/p/smoke-test', { name: 'Smoke Test', tagline: 'modifié', description: 'd2', tags: 'a', meta: '' });
+{
+    // fiche sur mobile : attributs envoyés en lignes « nom / valeur »
+    const r = await http('/p/smoke-test', { method: 'POST', form: [['_token', csrf], ['name', 'Smoke Test'], ['tagline', 'modifié'], ['description', 'd2'], ['tags', 'a'],
+        ['meta_rows', '1'], ['meta_k[]', 'Ville'], ['meta_v[]', 'Lyon'], ['meta_k[]', ''], ['meta_v[]', '']] });
+    expect(r.status === 303, 'fiche : enregistrement des attributs en lignes');
+    const show = await (await http('/p/smoke-test')).text();
+    expect(/<dt>Ville<\/dt>\s*<dd>Lyon<\/dd>/.test(show), 'fiche : l’attribut saisi en ligne est affiché');
+    const edit = await (await http('/p/smoke-test/edit')).text();
+    expect(edit.includes('data-meta-edit') && edit.includes('value="Lyon"') && edit.includes('class="fsec-nav"') && edit.includes('class="fsec-more"'),
+        'formulaire de la fiche : parties, attributs en lignes et réglages avancés repliés');
+}
+{
+    // galerie : ordre des photos (glisser-déposer) ; une photo d'une autre fiche est refusée
+    const show = await (await http('/p/camille-lefebvre')).text();
+    const ids = [...new Set([...show.matchAll(/data-photo-id="(\d+)"/g)].map((m) => m[1]))];
+    const ok = await http('/p/camille-lefebvre/photos-order', { method: 'POST', ajax: true, form: [['_token', csrf], ...ids.reverse().map((i) => ['ids[]', i])] });
+    const okJson = await ok.json().catch(() => ({}));
+    expect(ids.length > 0 && ok.status === 200 && okJson.ok === true, 'galerie : nouvel ordre des photos enregistré');
+    const bad = await http('/p/camille-lefebvre/photos-order', { method: 'POST', ajax: true, form: [['_token', csrf], ['ids[]', '999999']] });
+    expect(bad.status === 400, 'galerie : une photo qui n’est pas à la fiche est refusée');
+    expect(show.includes('id="photo-menu"') && show.includes('data-photo-sort="/p/camille-lefebvre/photos-order"'), 'fiche : menu des photos et tri présents');
+    const rel = await (await http('/p/camille-lefebvre/relationship')).text();
+    expect(rel.includes('save-when-dirty') && rel.includes('class="rel-entries"'), 'relation : réglages enregistrés après modification, éléments à part');
+    const set = await (await http('/settings')).text();
+    expect(set.includes('data-fold-sum="conn"') && set.includes('data-fold-sum="lms"') && set.includes('class="prompt-block prompt-fold"'), 'réglages : connexion, mémoire LM Studio et prompts internes repliés');
+    expect(set.includes('data-open-settings-search') && set.includes('id="settings-search"') && set.includes('data-ss-input') && set.includes('data-ss-keywords='),
+        'réglages : bouton loupe et fenêtre de recherche');
+    expect(set.includes('class="health') && set.includes('data-health-go="conn"') && set.includes('data-health-go="backup"'), 'réglages : bilan avec liens vers les réglages');
+    expect(set.includes('data-expert-mode="0"') && set.includes('data-tab="prompts" data-expert'), 'réglages : mode simple par défaut, prompts internes réservés au mode expert');
+    const ex = await http('/settings/expert', { method: 'POST', ajax: true, form: { _token: csrf, on: '1' } });
+    expect(ex.status === 200 && (await ex.json()).expert === true && (await (await http('/settings')).text()).includes('data-expert-mode="1"'), 'réglages : le mode expert est gardé');
+    await http('/settings/expert', { method: 'POST', ajax: true, form: { _token: csrf } });
+}
 await post('/p', { name: '' }, '/p (nom vide)');
 await post('/p/smoke-test/favorite', { _token: 'mauvais' }, '/p/smoke-test/favorite (jeton faux)');
 await post('/chat', { persona_id: '2' });

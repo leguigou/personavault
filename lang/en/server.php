@@ -320,4 +320,5 @@ return [
     'oauth.error.disabled' => 'The MCP connector is not turned on in PersonaVault settings.',
     'oauth.error.client' => 'Unknown client ID: copy the “OAuth client ID” shown in PersonaVault settings.',
     'oauth.error.redirect' => 'Callback address not allowed: add it to “Callback URL” in PersonaVault settings.',
+    'error.photos.order' => 'Invalid photo order.',
 ];

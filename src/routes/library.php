@@ -125,7 +125,7 @@ if ($path === '/p' && $method === 'POST') {
         redirect('/p/new');
     }
     $tags = parse_tags((string) ($_POST['tags'] ?? ''));
-    $meta = parse_meta((string) ($_POST['meta'] ?? ''));
+    $meta = meta_from_post($_POST);
     $slug = unique_slug($name);
 
     $avatar = '';

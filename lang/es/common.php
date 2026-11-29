@@ -6,7 +6,7 @@ return [
     '_name' => 'Español',
 
     // --- ventana de contexto (modal «¿purgar el modelo?»)
-    'ctx_purge.title'  => 'Modelo cargado con otra ventana',
+    'ctx_purge.title'  => 'Ventana del modelo demasiado pequeña',
     'ctx_purge.hint'   => 'El modelo toma la nueva ventana la próxima vez que se cargue. Sin purgar, mantiene el valor anterior hasta descargarse.',
     'ctx_purge.purge'  => 'Purgar el modelo',
     'ctx_purge.later'  => 'Más tarde',
@@ -66,4 +66,7 @@ return [
     'js.unsaved.stay'         => 'Quedarme en la página',
     'js.unsaved.leave'        => 'Salir sin guardar',
     'js.chat.jump'            => 'Ir al último mensaje',
+    'js.unsaved.revert' => 'Deshacer',
+    'js.unsaved.revert_title' => 'Deshacer los cambios: volver a los valores guardados',
+    'js.unsaved.reverted' => 'Cambios deshechos.',
 ];
