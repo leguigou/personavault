@@ -62,7 +62,7 @@ $token    = csrf_token();
             <?php if ($latestConversation > 0): ?>
                 <div class="round-act">
                     <a class="round-btn is-main" href="/chat/<?= $latestConversation ?>" aria-labelledby="act-chat"><?= $chatIcon ?></a>
-                    <span class="round-label" id="act-chat"><?= e(t('persona.resume_chat')) ?></span>
+                    <span class="round-label" id="act-chat" title="<?= e(t('persona.resume_chat')) ?>"><?= e(t('persona.act_resume')) ?></span>
                 </div>
             <?php elseif (!$isArch): ?>
                 <form method="post" action="/chat" class="round-act">
@@ -70,14 +70,14 @@ $token    = csrf_token();
                     <input type="hidden" name="persona_id" value="<?= (int) $persona['id'] ?>">
                     <input type="hidden" name="resume" value="1">
                     <button class="round-btn is-main" type="submit" aria-labelledby="act-chat"><?= $chatIcon ?></button>
-                    <span class="round-label" id="act-chat"><?= e(t('persona.chat')) ?></span>
+                    <span class="round-label" id="act-chat"><?= e(t('persona.act_chat')) ?></span>
                 </form>
             <?php endif; ?>
             <div class="round-act">
                 <a class="round-btn" href="/p/<?= e($persona['slug']) ?>/relationship" aria-labelledby="act-relationship">
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.4-7-9a4 4 0 0 1 7-2.6A4 4 0 0 1 19 11c0 4.6-7 9-7 9Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
                 </a>
-                <span class="round-label" id="act-relationship"><?= e(t('relationship.title')) ?></span>
+                <span class="round-label" id="act-relationship" title="<?= e(t('relationship.title')) ?>"><?= e(t('persona.act_relationship')) ?></span>
             </div>
             <div class="round-act">
                 <a class="round-btn" href="/p/<?= e($persona['slug']) ?>/edit" aria-describedby="act-edit">
@@ -255,6 +255,10 @@ $token    = csrf_token();
     </section>
 
     <aside class="panel panel-side">
+        <header class="panel-head panel-head-mini">
+            <h2><?= e(t('form.meta')) ?></h2>
+            <a class="mini" href="/p/<?= e($persona['slug']) ?>/edit#sec-attributes" aria-label="<?= e(t('persona.meta_edit')) ?>" title="<?= e(t('persona.meta_edit')) ?>"><?= e(t('persona.edit')) ?></a>
+        </header>
         <?php if ($meta): ?>
             <dl class="metas">
                 <?php foreach ($meta as $row): ?>
@@ -290,8 +294,9 @@ $token    = csrf_token();
         <h2><?= e(t('persona.prompts_title')) ?> <span class="count"><?= count($prompts) ?></span></h2>
         <div class="prompt-tools">
             <a class="btn btn-ghost btn-sm" href="/p/<?= e(rawurlencode($persona['slug'])) ?>/prompt-audit"><?= e(t('persona.audit.title')) ?></a>
-            <a class="btn btn-ghost btn-sm" href="/p/<?= e(rawurlencode($persona['slug'])) ?>/harness"><?= e(t('harness.open')) ?></a>
-            <a class="btn btn-ghost btn-sm" href="/p/<?= e(rawurlencode($persona['slug'])) ?>/psy"><?= e(t('psy.open')) ?></a>
+            <!-- aussi dans « Plus » : masqués sur mobile pour garder une seule rangée de boutons -->
+            <a class="btn btn-ghost btn-sm hide-mobile" href="/p/<?= e(rawurlencode($persona['slug'])) ?>/harness"><?= e(t('harness.open')) ?></a>
+            <a class="btn btn-ghost btn-sm hide-mobile" href="/p/<?= e(rawurlencode($persona['slug'])) ?>/psy"><?= e(t('psy.open')) ?></a>
             <button class="btn btn-ghost btn-sm" type="button" data-prompt-new>
                 <svg viewBox="0 0 24 24" class="ico"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
                 <?= e(t('persona.add')), "\n" ?>

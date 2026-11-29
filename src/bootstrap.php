@@ -1207,6 +1207,37 @@ function parse_meta(string $raw): array
     return $out;
 }
 
+/**
+ * Attributs envoyés par un formulaire : lignes « nom / valeur » (meta_k[] / meta_v[], fiche sur mobile)
+ * ou texte « Clé: valeur » (champ meta, import, anciens formulaires). Mêmes limites que parse_meta().
+ */
+function meta_from_post(array $post): array
+{
+    if (!isset($post['meta_rows'])) {
+        return parse_meta((string) ($post['meta'] ?? ''));
+    }
+    $keys   = is_array($post['meta_k'] ?? null) ? array_values($post['meta_k']) : [];
+    $values = is_array($post['meta_v'] ?? null) ? array_values($post['meta_v']) : [];
+    $out = [];
+    foreach ($keys as $i => $k) {
+        // le nom ne peut pas contenir « : » (séparateur du format texte) ni de retour à la ligne
+        $k = trim(preg_replace('/[\s:]+/u', ' ', is_string($k) ? $k : '') ?? '');
+        $v = trim(preg_replace('/\s+/u', ' ', is_string($values[$i] ?? null) ? $values[$i] : '') ?? '');
+        if ($k === '' && $v === '') {
+            continue;
+        }
+        if ($k === '') {
+            $k = $v; // valeur seule : gardée comme dans le format texte (ligne sans « : »)
+            $v = '';
+        }
+        $out[] = ['k' => mb_substr($k, 0, 40), 'v' => mb_substr($v, 0, 300)];
+        if (count($out) >= 20) {
+            break;
+        }
+    }
+    return $out;
+}
+
 function meta_to_text(array $meta): string
 {
     $lines = [];

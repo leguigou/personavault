@@ -1406,6 +1406,23 @@ try {
     $check($missing === [], 'chaque couleur proposée a sa palette dans app.css');
     $check(str_contains($css, 'html[data-mode="light"]') && str_contains($css, 'html[data-mode="auto"]'), 'modes clair et automatique présents dans app.css');
     $check(isset(UI_THEME_COLORS['dark'], UI_THEME_COLORS['light']), 'couleur de barre du navigateur pour chaque mode');
+
+    echo PHP_EOL . '— Fiche sur mobile : attributs en lignes, purge de contexte' . PHP_EOL;
+    $m = meta_from_post(['meta_rows' => '1', 'meta_k' => ['Âge', '', '  Ville:natale ', '', 'Note'], 'meta_v' => ['32', '', 'Lyon', 'seule', '']]);
+    $check($m === [['k' => 'Âge', 'v' => '32'], ['k' => 'Ville natale', 'v' => 'Lyon'], ['k' => 'seule', 'v' => ''], ['k' => 'Note', 'v' => '']],
+        'attributs en lignes : lignes vides ignorées, « : » retiré du nom, valeur seule gardée');
+    $check(meta_from_post(['meta' => "Âge: 30\nStyle: doux"]) === [['k' => 'Âge', 'v' => '30'], ['k' => 'Style', 'v' => 'doux']],
+        'attributs en texte « Clé: valeur » toujours acceptés (import, anciens formulaires)');
+    $check(count(meta_from_post(['meta_rows' => '1', 'meta_k' => array_fill(0, 30, 'k'), 'meta_v' => array_fill(0, 30, 'v')])) === 20, 'attributs : 20 au plus');
+    $check(meta_from_post(['meta_rows' => '1']) === [], 'attributs : toutes les lignes retirées = aucun attribut');
+    $check(parse_meta(meta_to_text($m)) === $m, 'attributs en lignes : relus à l’identique par le format texte');
+    unset($_SESSION['ctx_purge_ask']);
+    ctx_purge_ask('Lina', 40960, 32768);
+    $check(ctx_purge_ask_read() === null, 'fenêtre réduite : pas de purge proposée (le modèle chargé, plus grand, suffit)');
+    ctx_purge_ask('Lina', 16384, 32768);
+    $check((ctx_purge_ask_read()['new'] ?? 0) === 32768, 'fenêtre agrandie : purge proposée');
+    $js = (string) file_get_contents(dirname(__DIR__) . '/public/assets/app.js');
+    $check(str_contains($js, 'Number(inst.ctx) >= wantCtx'), 'discussion : purge proposée seulement si le modèle est chargé avec une fenêtre plus petite');
 } catch (Throwable $e) {
     echo '  ÉCHEC exception : ' . get_class($e) . ': ' . $e->getMessage() . ' @ ' . $e->getFile() . ':' . $e->getLine() . PHP_EOL;
     $failures++;

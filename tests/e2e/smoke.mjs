@@ -154,6 +154,17 @@ await post('/p/smoke-test/archive');
 await post('/p/smoke-test/archive', {}, '/p/smoke-test/archive (2)');
 await post('/p/smoke-test/prompts', { title: 'P', kind: 'image', body: 'un prompt' });
 await post('/p/smoke-test', { name: 'Smoke Test', tagline: 'modifié', description: 'd2', tags: 'a', meta: '' });
+{
+    // fiche sur mobile : attributs envoyés en lignes « nom / valeur »
+    const r = await http('/p/smoke-test', { method: 'POST', form: [['_token', csrf], ['name', 'Smoke Test'], ['tagline', 'modifié'], ['description', 'd2'], ['tags', 'a'],
+        ['meta_rows', '1'], ['meta_k[]', 'Ville'], ['meta_v[]', 'Lyon'], ['meta_k[]', ''], ['meta_v[]', '']] });
+    expect(r.status === 303, 'fiche : enregistrement des attributs en lignes');
+    const show = await (await http('/p/smoke-test')).text();
+    expect(/<dt>Ville<\/dt>\s*<dd>Lyon<\/dd>/.test(show), 'fiche : l’attribut saisi en ligne est affiché');
+    const edit = await (await http('/p/smoke-test/edit')).text();
+    expect(edit.includes('data-meta-edit') && edit.includes('value="Lyon"') && edit.includes('class="fsec-nav"') && edit.includes('class="fsec-more"'),
+        'formulaire de la fiche : parties, attributs en lignes et réglages avancés repliés');
+}
 await post('/p', { name: '' }, '/p (nom vide)');
 await post('/p/smoke-test/favorite', { _token: 'mauvais' }, '/p/smoke-test/favorite (jeton faux)');
 await post('/chat', { persona_id: '2' });

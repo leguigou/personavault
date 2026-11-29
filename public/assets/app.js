@@ -552,6 +552,7 @@
                 const area = document.querySelector("[data-directive]");
                 if (area) {
                     area.value = d.directive;
+                    area.dispatchEvent(new Event("input", { bubbles: true })); // hauteur ajustée, « Enregistrer » affiché
                     area.focus();
                 }
                 const temp = document.querySelector('input[name="temperature"]');
@@ -1640,12 +1641,90 @@
     function autosizeIn(scope) {
         scope?.querySelectorAll("textarea[data-autosize]").forEach(autosize);
     }
-    document.querySelectorAll(".prompt-area").forEach((ta) => {
+    document.querySelectorAll(".prompt-area, textarea[data-autosize]").forEach((ta) => {
         ta.dataset.autosize = "1";
         ta.addEventListener("input", () => autosize(ta));
     });
     window.addEventListener("resize", () => autosizeIn(document));
+    // partie repliée qu'on déplie : ses zones de texte n'avaient pas de taille
+    document.addEventListener("toggle", (e) => { if (e.target.open) autosizeIn(e.target); }, true);
     autosizeIn(document);
+
+    /* ------------------------- fiche : attributs en lignes « nom / valeur » */
+    document.querySelectorAll("[data-meta-edit]").forEach((box) => {
+        const rows = box.querySelector("[data-meta-rows]");
+        const add = box.querySelector("[data-meta-add]");
+        const max = parseInt(add?.dataset.max || "20", 10);
+        const changed = () => {
+            if (add) add.hidden = rows.children.length >= max;
+            box.dispatchEvent(new Event("input", { bubbles: true })); // barre « Enregistrer » du formulaire
+        };
+        add?.addEventListener("click", () => {
+            const model = rows.firstElementChild;
+            if (!model || rows.children.length >= max) return;
+            const row = model.cloneNode(true);
+            row.querySelectorAll("input").forEach((i) => { i.value = ""; });
+            rows.appendChild(row);
+            changed();
+            row.querySelector("input")?.focus();
+        });
+        rows.addEventListener("click", (e) => {
+            const del = e.target.closest("[data-meta-del]");
+            if (!del) return;
+            const row = del.closest(".meta-row");
+            if (rows.children.length > 1) {
+                const next = row.nextElementSibling || row.previousElementSibling;
+                row.remove();
+                next?.querySelector("input")?.focus();
+            } else {
+                row.querySelectorAll("input").forEach((i) => { i.value = ""; }); // dernière ligne : vidée, gardée
+                row.querySelector("input")?.focus();
+            }
+            changed();
+        });
+        // Entrée dans le nom : passe à la valeur ; dans la valeur : nouvelle ligne (au lieu d'envoyer le formulaire)
+        rows.addEventListener("keydown", (e) => {
+            if (e.key !== "Enter" || e.isComposing) return;
+            const input = e.target.closest("input");
+            if (!input) return;
+            e.preventDefault();
+            const row = input.closest(".meta-row");
+            if (input.classList.contains("meta-k")) row.querySelector(".meta-v")?.focus();
+            else if (row.nextElementSibling) row.nextElementSibling.querySelector("input")?.focus();
+            else add?.click();
+        });
+        if (add) add.hidden = rows.children.length >= max;
+    });
+
+    /* ------------------------- mobile : fenêtres calées sur la zone visible au-dessus du clavier
+       iOS ne réduit pas 100dvh quand le clavier s'ouvre : le bas d'une fenêtre (Enregistrer) passait
+       dessous. --vv-top / --vv-h suivent la zone réellement visible (visualViewport). */
+    if (window.visualViewport && !document.body.classList.contains("chat-room")) {
+        const vv = window.visualViewport;
+        const root = document.documentElement;
+        let raf = 0;
+        const fit = () => {
+            raf = 0;
+            root.style.setProperty("--vv-top", Math.round(vv.offsetTop) + "px");
+            root.style.setProperty("--vv-h", Math.round(vv.height) + "px");
+            root.classList.toggle("kb-open", window.innerHeight - vv.height > 120);
+        };
+        const queue = () => { if (!raf) raf = requestAnimationFrame(fit); };
+        vv.addEventListener("resize", queue);
+        vv.addEventListener("scroll", queue);
+        fit();
+    }
+
+    /* ------------------------- mobile : la barre du bas s'efface pendant la saisie
+       Le clavier prend déjà la moitié de l'écran ; sur Android la barre remonte au-dessus de lui. */
+    if (window.matchMedia("(pointer: coarse)").matches) {
+        const typing = (el) => el && el.matches?.("textarea, select, [contenteditable=''], [contenteditable='true'], input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not([type=button]):not([type=submit])");
+        document.addEventListener("focusin", (e) => { if (typing(e.target)) document.documentElement.classList.add("is-typing"); });
+        document.addEventListener("focusout", () => {
+            // le focus passe d'un champ à l'autre : on attend de savoir où il arrive
+            setTimeout(() => document.documentElement.classList.toggle("is-typing", typing(document.activeElement)), 60);
+        });
+    }
 
     /* ------------------------ réglages : modifications non enregistrées */
     const guarded = [...document.querySelectorAll("form[data-dirty-guard]")];
@@ -3740,7 +3819,7 @@
             }
         };
 
-        /* le modèle peut être chargé avec une autre fenêtre que celle de cette discussion
+        /* le modèle peut être chargé avec une fenêtre plus petite que celle de cette discussion
            (autre fiche, fenêtre modifiée depuis) : on demande s'il faut le purger pour s'adapter */
         const wantCtx = parseInt(chat.dataset.ctxWanted || "0", 10);
         const checkCtxWindow = async () => {
@@ -3748,7 +3827,9 @@
             const d = await fetchStatus();
             if (!d || !d.ok) return;
             const inst = (d.loaded || []).find((l) => l.key === d.wanted || l.id === d.wanted);
-            if (!inst || !Number(inst.ctx) || Number(inst.ctx) === wantCtx) return;
+            // chargé avec une fenêtre égale ou plus grande : l'historique, découpé à la taille de la discussion,
+            // y tient ; purger ne ferait que recharger le modèle (et relancer la question avec une autre fiche)
+            if (!inst || !Number(inst.ctx) || Number(inst.ctx) >= wantCtx) return;
             document.dispatchEvent(new CustomEvent("pv:ctx-ask", {
                 detail: { kind: "chat", name: d.wanted, old: Number(inst.ctx), new: wantCtx },
             }));

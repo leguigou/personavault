@@ -5,7 +5,7 @@
  */
 return [
     'js.ctx_purge.body_ask' => 'La fenêtre de contexte de {name} passe de {old} à {new} tokens. Le modèle chargé garde l’ancienne valeur : le purger ?',
-    'js.ctx_purge.body_chat' => 'Cette discussion demande {new} tokens, mais le modèle est chargé avec {old}. Le purger pour qu’il s’adapte ?',
+    'js.ctx_purge.body_chat' => 'Cette discussion demande {new} tokens, mais le modèle est chargé avec seulement {old} : la discussion risque de ne pas tenir. Le purger pour qu’il se recharge avec la bonne taille ?',
     'js.ctx_purge.purging' => 'Purge…',
     'js.ctx_purge.done' => 'Modèle purgé. Il se rechargera avec la nouvelle fenêtre.',
     'js.ctx_purge.nothing' => 'Aucun modèle chargé : rien à purger.',

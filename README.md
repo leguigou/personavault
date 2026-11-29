@@ -12,6 +12,10 @@ PHP 8 + SQLite, **sans framework ni build**. Un seul fichier de config, une base
 
 ### Bibliothèque
 - Fiches de personnages : nom, accroche, description, tags, attributs libres.
+- Modification pensée pour le téléphone : formulaire en parties (sommaire collé en haut),
+  attributs saisis ligne par ligne (nom / valeur), zones de texte qui grandissent avec le
+  contenu, réglages techniques repliés ; la barre du bas s'efface pendant la saisie et les
+  fenêtres d'édition restent au-dessus du clavier.
 - Portrait + galerie photos (conversion WebP automatique, miniatures, orientation EXIF).
 - Prompts rangeables par type : système, image, négatif, vidéo, autre.
 - Recherche plein texte, filtres par tags, vue grille ou liste, favoris.
@@ -62,6 +66,9 @@ PHP 8 + SQLite, **sans framework ni build**. Un seul fichier de config, une base
   ou page imprimable (`/chat/{id}/print`) à « Enregistrer en PDF » depuis le navigateur.
 - Réglages par personnage : modèle, température, longueur, fenêtre de contexte, consigne,
   recherche d'informations autorisée ou non.
+- Fenêtre de contexte : purge du modèle proposée seulement quand LM Studio l'a chargé avec une
+  fenêtre **plus petite** que celle demandée. Plus grande, elle suffit : l'historique envoyé est
+  découpé à la taille de la discussion.
 
 ### Sauvegarde
 - Export ZIP : un dossier par personnage (`persona.json`, `prompts.json`, photos).

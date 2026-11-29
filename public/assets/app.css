@@ -5353,3 +5353,102 @@ html[data-mode="light"] .psy-result { --psy-obs: 30, 128, 110; --psy-exp: 110, 1
 .mguard-incertain { color: var(--warn-t, #fcd34d); border-color: rgba(251, 191, 36, .3); background: rgba(251, 191, 36, .08); }
 .mguard-expire { color: var(--muted-2); text-decoration: line-through; }
 .mguard-meta { margin: 4px 0 0; font-size: 12px; line-height: 1.5; color: var(--muted); overflow-wrap: anywhere; }
+
+/* ======================================================================
+   Fiche — formulaire de modification découpé en parties (mobile d'abord) :
+   sommaire collé en haut, attributs en lignes, réglages techniques repliés.
+   ====================================================================== */
+.fsec { display: flex; flex-direction: column; gap: 14px; scroll-margin-top: 128px; }
+.fsec + .fsec, .card-form > .fsec ~ .fsec { padding-top: 18px; border-top: 1px solid var(--border-soft); }
+.fsec-title { margin: 0; font-size: 16px; font-weight: 700; letter-spacing: -.01em; }
+.fsec.field { gap: 8px; }
+.persona-ai.fsec { padding-top: 18px; }
+
+.fsec-nav {
+    position: sticky; top: 64px; z-index: 30;
+    display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none;
+    margin: 0 -16px 12px; padding: 8px 16px;
+    background: var(--bg); background: color-mix(in srgb, var(--bg) 88%, transparent);
+    backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+}
+.fsec-nav::-webkit-scrollbar { display: none; }
+.fsec-nav a {
+    flex: 0 0 auto; display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px;
+    border-radius: 999px; border: 1px solid var(--border); color: var(--text); text-decoration: none;
+    font-size: 13px; font-weight: 600; background: rgba(var(--ink), .04);
+}
+.fsec-nav a:active { transform: scale(.97); }
+@media (min-width: 900px) { .fsec-nav { width: fit-content; margin: 0 0 12px; padding: 6px; border-radius: 999px; } }
+
+/* attributs : une ligne par attribut, nom + valeur + retirer */
+.meta-rows { display: flex; flex-direction: column; gap: 8px; }
+.meta-row { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) 40px; gap: 8px; align-items: center; }
+.meta-row .meta-k { font-weight: 600; }
+.meta-del {
+    width: 40px; height: 40px; border-radius: 12px; border: 0; cursor: pointer;
+    display: grid; place-items: center; background: transparent; color: var(--muted-2);
+}
+.meta-del:hover, .meta-del:focus-visible { background: rgba(248, 113, 113, .12); color: var(--err-t, #fca5a5); }
+.meta-del svg { width: 18px; height: 18px; }
+.meta-add { align-self: flex-start; }
+.meta-add[hidden] { display: none; }
+@media (max-width: 559px) {
+    /* étroit : le nom au-dessus de la valeur, chacun sur toute la largeur */
+    .meta-row {
+        grid-template-columns: minmax(0, 1fr) 40px;
+        grid-template-areas: "k del" "v v";
+        gap: 6px; padding: 8px; border-radius: 14px;
+        border: 1px solid var(--border-soft); background: rgba(var(--ink), .025);
+    }
+    .meta-row .meta-k { grid-area: k; }
+    .meta-row .meta-v { grid-area: v; }
+    .meta-row .meta-del { grid-area: del; }
+}
+
+/* réglages avancés repliés */
+.fsec-more { border: 1px solid var(--border-soft); border-radius: 16px; background: rgba(var(--ink), .02); }
+.fsec-more > summary {
+    display: flex; align-items: center; gap: 12px; padding: 14px 16px; cursor: pointer; list-style: none;
+    -webkit-tap-highlight-color: transparent;
+}
+.fsec-more > summary::-webkit-details-marker { display: none; }
+.fsec-more > summary span { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.fsec-more > summary strong { font-size: 14px; }
+.fsec-more > summary small { font-size: 12px; color: var(--muted-2); }
+.fsec-more > summary svg { width: 18px; height: 18px; color: var(--muted); transition: transform .2s; flex: 0 0 auto; }
+.fsec-more[open] > summary svg { transform: rotate(180deg); }
+.fsec-more-body { display: flex; flex-direction: column; gap: 14px; padding: 0 16px 16px; }
+
+/* zones de texte qui grandissent avec le contenu (data-autosize) : pas de poignée, plafond raisonnable */
+textarea[data-autosize].input { resize: none; overflow-y: auto; max-height: 60vh; min-height: 5.5em; }
+
+/* mobile : pendant la saisie, la barre du bas s'efface (le clavier prend déjà la place) */
+@media (max-width: 899px) {
+    html.is-typing .tabbar { display: none !important; }
+    html.is-typing form.is-dirty .save-bar { bottom: 10px; }
+    html.is-typing .toast { bottom: 18px; }
+}
+.panel-head-mini { margin-bottom: 10px; }
+.panel-head-mini h2 { font-size: 13px; font-weight: 650; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+
+/* fenêtres sur mobile : calées sur la zone visible (clavier ouvert compris), cf. --vv-* dans app.js */
+@media (max-width: 899px) and (pointer: coarse) {
+    .modal { top: var(--vv-top, 0px); bottom: auto; height: var(--vv-h, 100%); }
+    .modal-card { max-height: calc(var(--vv-h, 100dvh) - 32px); }
+}
+@media (max-width: 640px) and (pointer: coarse) {
+    .prompt-editor .pe-card { height: calc(var(--vv-h, 100dvh) - 24px); max-height: calc(var(--vv-h, 100dvh) - 24px); }
+    /* clavier ouvert sur le texte : les actions IA se retirent, le texte garde la place */
+    html.is-typing .prompt-editor .pe-card:has(.pe-body:focus) .pe-ai { display: none; }
+    html.kb-open .prompt-editor .pe-card { height: calc(var(--vv-h, 100dvh) - 8px); max-height: calc(var(--vv-h, 100dvh) - 8px); }
+    html.is-typing .prompt-editor .pe-card:has(.pe-body:focus) .pe-actions .btn { height: 44px; }
+}
+/* boutons ronds de la fiche : libellés entiers sur un écran de téléphone (5 boutons de ~60 px) */
+@media (max-width: 440px) {
+    .hero-actions { gap: 4px; }
+    .round-label { font-size: 11px; letter-spacing: -.01em; overflow: visible; text-overflow: clip; }
+}
+@media (max-width: 360px) {
+    .round-btn { width: 50px; height: 50px; }
+    .round-label { font-size: 10px; letter-spacing: -.02em; }
+}

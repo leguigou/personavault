@@ -2432,13 +2432,15 @@ function chat_build_messages(array $persona, array $personaPrompts, array $conv,
 }
 
 /**
- * La fenêtre de contexte d'une fiche a changé : le modèle déjà chargé garde l'ancienne valeur,
- * il faut le purger puis le recharger pour qu'il s'adapte. On demande confirmation à l'utilisateur
- * sur la page suivante (ctx_purge_ask_read() dans le gabarit).
+ * La fenêtre de contexte d'une fiche a été AGRANDIE : le modèle déjà chargé garde l'ancienne valeur,
+ * trop petite ; il faut le purger puis le recharger pour qu'il s'adapte. On demande confirmation à
+ * l'utilisateur sur la page suivante (ctx_purge_ask_read() dans le gabarit).
+ * Fenêtre réduite : rien à faire, l'historique envoyé est découpé à la nouvelle taille et tient
+ * dans la fenêtre déjà chargée (plus grande).
  */
 function ctx_purge_ask(string $name, int $old, int $new): void
 {
-    if ($old === $new || $new <= 0) {
+    if ($new <= $old || $new <= 0) {
         return;
     }
     $_SESSION['ctx_purge_ask'] = ['name' => $name, 'old' => $old, 'new' => $new];

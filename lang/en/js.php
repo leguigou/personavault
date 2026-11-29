@@ -5,7 +5,7 @@
  */
 return [
     'js.ctx_purge.body_ask' => 'The context window of {name} changes from {old} to {new} tokens. The loaded model keeps the old value: purge it?',
-    'js.ctx_purge.body_chat' => 'This conversation asks for {new} tokens, but the model is loaded with {old}. Purge it so it adapts?',
+    'js.ctx_purge.body_chat' => 'This conversation asks for {new} tokens, but the model is loaded with only {old}: the conversation may not fit. Purge it so it reloads with the right size?',
     'js.ctx_purge.purging' => 'Purging…',
     'js.ctx_purge.done' => 'Model purged. It will load again with the new window.',
     'js.ctx_purge.nothing' => 'No model loaded: nothing to purge.',
