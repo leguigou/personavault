@@ -29,7 +29,8 @@ $klipyHasKey = $keyPreviews['klipy'] !== '';
 
 </a>
 
-<section class="form-wrap settings-page">
+<?php $expert = setting('ui_settings_expert', '0') === '1'; ?>
+<section class="form-wrap settings-page" data-expert-mode="<?= $expert ? '1' : '0' ?>">
     <header class="form-head settings-head">
         <div class="settings-title">
             <h1><?= e(t('nav.settings')) ?></h1>
@@ -49,13 +50,48 @@ $klipyHasKey = $keyPreviews['klipy'] !== '';
             </div>
         </div>
         <p class="form-sub"><?= e(t('settings.subtitle')) ?></p>
+        <!-- mode expert : affiche les réglages techniques (marqués data-expert), choix gardé côté serveur -->
+        <label class="check settings-expert" title="<?= e(t('settings.expert.detail')) ?>">
+            <input type="checkbox" data-expert-toggle data-url="/settings/expert" data-token="<?= e(csrf_token()) ?>" <?= $expert ? 'checked' : '' ?>>
+            <span><?= e(t('settings.expert.label')) ?> <small><?= e(t('settings.expert.help')) ?></small></span>
+        </label>
     </header>
+
+    <?php
+    // bilan : replié quand tout va bien, ouvert dès qu'un point demande un geste
+    $healthIssues = settings_health_issues($health);
+    $healthStates = ['ok' => t('health.state_ok'), 'warn' => t('health.state_warn'), 'ko' => t('health.state_ko'), 'off' => t('health.state_off')];
+    ?>
+    <details class="health<?= $healthIssues ? ' has-issues' : '' ?>" data-health<?= $healthIssues ? ' open' : '' ?>>
+        <summary>
+            <span class="health-ico" aria-hidden="true"><?= $healthIssues ? '!' : '✓' ?></span>
+            <span class="health-head">
+                <strong><?= e($healthIssues ? t('health.title_issues', $healthIssues) : t('health.title_ok')) ?></strong>
+                <small><?= e(t('health.subtitle')) ?></small>
+            </span>
+            <svg class="health-caret" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </summary>
+        <ul class="health-list">
+            <?php foreach ($health as $h): ?>
+                <li>
+                    <a class="health-row is-<?= e($h['state']) ?>" href="#<?= e($h['go']) ?>" data-health-go="<?= e($h['go']) ?>">
+                        <span class="health-dot" aria-hidden="true"></span>
+                        <span class="health-text">
+                            <strong><?= e($h['title']) ?></strong>
+                            <small><span class="sr-only"><?= e($healthStates[$h['state']] ?? '') ?> : </span><?= e($h['text']) ?></small>
+                        </span>
+                        <svg class="health-go" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                    </a>
+                </li>
+            <?php endforeach; ?>
+        </ul>
+    </details>
 
     <nav class="tabs" data-tabs aria-label="<?= e(t('settings.tabs_label')) ?>">
         <button type="button" class="tab is-on" data-tab="ia"><span class="tab-long"><?= e(t('settings.tab.ia_long')) ?></span><span class="tab-short"><?= e(t('settings.tab.ia_short')) ?></span></button>
         <button type="button" class="tab" data-tab="chat"><span class="tab-long"><?= e(t('settings.tab.chat_long')) ?></span><span class="tab-short"><?= e(t('settings.tab.chat_short')) ?></span></button>
         <button type="button" class="tab" data-tab="look"><?= e(t('settings.tab.look')) ?></button>
-        <button type="button" class="tab" data-tab="prompts"><?= e(t('settings.tab.prompts')) ?></button>
+        <button type="button" class="tab" data-tab="prompts" data-expert><?= e(t('settings.tab.prompts')) ?></button>
         <button type="button" class="tab" data-tab="backup"><?= e(t('settings.tab.backup')) ?></button>
     </nav>
 
@@ -264,7 +300,7 @@ $klipyHasKey = $keyPreviews['klipy'] !== '';
         </section>
 
         <!-- replié avec un résumé (fournisseur · modèle) ; ouvert tant qu'aucun modèle n'est choisi -->
-        <details class="settings-card settings-fold"<?= trim((string) $chat['model']) === '' ? ' open' : '' ?>>
+        <details class="settings-card settings-fold" id="conn"<?= trim((string) $chat['model']) === '' ? ' open' : '' ?>>
             <summary>
                 <span class="fold-text">
                     <span class="fold-title"><?= e(t('settings.chat.connection_title')) ?> <?= $info('chat-model', t('settings.info.chat_model_label')) ?></span>
@@ -336,7 +372,7 @@ $klipyHasKey = $keyPreviews['klipy'] !== '';
             </div>
         </details>
 
-        <details class="settings-card settings-fold">
+        <details class="settings-card settings-fold" id="memory" data-expert>
             <summary>
                 <span class="fold-text">
                     <span class="fold-title"><?= e(t('settings.chat.memory_title')) ?> <?= $info('compression', t('settings.info.compression_label')) ?></span>
@@ -375,7 +411,7 @@ $klipyHasKey = $keyPreviews['klipy'] !== '';
             </div>
         </details>
 
-        <details class="settings-card settings-fold">
+        <details class="settings-card settings-fold" id="klipy">
             <summary>
                 <span class="fold-text">
                     <span class="fold-title"><?= e(t('settings.klipy.title')) ?></span>
@@ -405,7 +441,7 @@ $klipyHasKey = $keyPreviews['klipy'] !== '';
         </details>
 
         <?php if ($keyPreviews['brave'] !== ''): ?>
-            <section class="settings-card">
+            <section class="settings-card" data-expert>
                 <h3 class="settings-card-title"><?= e(t('settings.chat.brave_key')) ?></h3>
                 <p class="hint"><?= e(t('settings.api_key_saved')) ?> <code><?= e($keyPreviews['brave']) ?></code></p>
                 <button type="button" class="btn btn-ghost btn-sm" data-connection-test="/settings/brave/test"
@@ -414,7 +450,7 @@ $klipyHasKey = $keyPreviews['klipy'] !== '';
             </section>
         <?php endif; ?>
         <?php if ($searchMcp !== null): ?>
-            <section class="settings-card">
+            <section class="settings-card" data-expert>
                 <h3 class="settings-card-title"><?= e(t('settings.connection.mcp_title')) ?></h3>
                 <p class="hint"><code><?= e($searchMcp['id']) ?></code> · <code><?= e($searchMcp['tool']) ?></code></p>
                 <button type="button" class="btn btn-ghost btn-sm" data-connection-test="/settings/mcp/test"
@@ -458,7 +494,7 @@ $klipyHasKey = $keyPreviews['klipy'] !== '';
             </div>
         </details>
 
-        <details class="settings-card settings-fold">
+        <details class="settings-card settings-fold" id="split">
             <summary>
                 <span class="fold-text">
                     <span class="fold-title"><?= e(t('settings.split.title')) ?> <?= $info('split', t('settings.info.split_label')) ?></span>
@@ -602,7 +638,7 @@ $klipyHasKey = $keyPreviews['klipy'] !== '';
             </div>
         </details>
 
-        <details class="settings-card settings-fold">
+        <details class="settings-card settings-fold" id="facts">
             <summary>
                 <span class="fold-text">
                     <span class="fold-title"><?= e(t('settings.facts.title')) ?> <?= $info('facts', t('settings.info.facts_label')) ?></span>
@@ -674,7 +710,7 @@ $klipyHasKey = $keyPreviews['klipy'] !== '';
         </details>
 
         <?php $titleMode = chat_title_mode(); ?>
-        <details class="settings-card settings-fold">
+        <details class="settings-card settings-fold" id="titles" data-expert>
             <summary>
                 <span class="fold-text">
                     <span class="fold-title"><?= e(t('settings.titles.title')) ?> <?= $info('titles', t('settings.info.titles_label')) ?></span>
@@ -705,7 +741,7 @@ $klipyHasKey = $keyPreviews['klipy'] !== '';
 
         <!-- mémoire de LM Studio : un seul modèle à la fois, libération après inactivité -->
         <?php $idleMin = (int) setting('lms_idle_unload_minutes', '0'); ?>
-        <details class="settings-card settings-fold">
+        <details class="settings-card settings-fold" id="lms" data-expert>
             <summary>
                 <span class="fold-text">
                     <span class="fold-title"><?= e(t('settings.lms.title')) ?></span>
@@ -733,7 +769,7 @@ $klipyHasKey = $keyPreviews['klipy'] !== '';
         </div>
     </form>
 
-    <section class="backup-card settings-maint">
+    <section class="backup-card settings-maint" data-expert>
         <h3><?= e(t('settings.purge.title')) ?> <?= $info('purge', t('settings.info.purge_label')) ?></h3>
         <p class="hint" data-purge-status>
             <?= e(t('settings.purge.text')) ?>
@@ -745,7 +781,7 @@ $klipyHasKey = $keyPreviews['klipy'] !== '';
     </section>
 
     <!-- journal : ce qui part au modèle et ce qui en revient (20 derniers échanges) -->
-    <a class="settings-logs-link" href="/settings/logs">
+    <a class="settings-logs-link" href="/settings/logs" data-expert>
         <span class="settings-logs-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 7h10M7 12h10M7 17h6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><path d="M17.5 14.5v5m0 0-2-2m2 2 2-2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
         <span class="settings-logs-text">
             <strong><?= e(t('logs.link_title')) ?></strong>
@@ -942,7 +978,7 @@ $klipyHasKey = $keyPreviews['klipy'] !== '';
     </form>
     </div>
 
-    <div class="tab-panel" data-panel="prompts" hidden>
+    <div class="tab-panel" data-panel="prompts" data-expert hidden>
     <header class="form-head settings-sub">
         <h2><?= e(t('settings.prompts.title')) ?> <?= $info('prompts', t('settings.info.prompts_label')) ?></h2>
         <p class="form-sub"><?= e(t('settings.prompts.subtitle')) ?></p>

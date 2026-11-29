@@ -69,4 +69,7 @@ return [
     'js.unsaved.stay'         => 'Rester sur la page',
     'js.unsaved.leave'        => 'Quitter sans enregistrer',
     'js.chat.jump'            => 'Aller au dernier message',
+    'js.unsaved.revert' => 'Annuler',
+    'js.unsaved.revert_title' => 'Annuler les modifications : revenir aux valeurs enregistrées',
+    'js.unsaved.reverted' => 'Modifications annulées.',
 ];

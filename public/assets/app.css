@@ -5557,3 +5557,44 @@ form.save-when-dirty:not(.is-dirty) .save-bar { display: none; }
     content: ""; position: absolute; top: 6px; right: 6px; width: 7px; height: 7px; border-radius: 50%;
     background: var(--warn-t, #fbbf24);
 }
+
+/* Réglages : bilan en tête (src/settings_health.php) */
+.health { margin: 0 0 14px; border: 1px solid var(--border); border-radius: 18px; background: var(--card, rgba(var(--ink), .035)); overflow: hidden; }
+.health.has-issues { border-color: rgba(251, 191, 36, .35); }
+.health > summary { display: flex; align-items: center; gap: 12px; padding: 12px 14px; cursor: pointer; list-style: none; -webkit-tap-highlight-color: transparent; }
+.health > summary::-webkit-details-marker { display: none; }
+.health-ico {
+    flex: 0 0 auto; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center;
+    font-weight: 800; font-size: 15px; background: rgba(52, 211, 153, .16); color: var(--ok-t, #6ee7b7);
+}
+.health.has-issues .health-ico { background: rgba(251, 191, 36, .16); color: var(--warn-t, #fcd34d); }
+.health-head { display: flex; flex-direction: column; gap: 1px; flex: 1; min-width: 0; }
+.health-head strong { font-size: 14.5px; }
+.health-head small { font-size: 12px; color: var(--muted-2); }
+.health-caret { width: 18px; height: 18px; color: var(--muted); transition: transform .2s; flex: 0 0 auto; }
+.health[open] .health-caret { transform: rotate(180deg); }
+.health-list { list-style: none; margin: 0; padding: 0 8px 8px; display: flex; flex-direction: column; gap: 2px; }
+.health-row { display: flex; align-items: center; gap: 12px; padding: 10px 8px; border-radius: 12px; color: var(--text); text-decoration: none; }
+.health-row:hover, .health-row:focus-visible { background: rgba(var(--ink), .05); }
+.health-dot { flex: 0 0 auto; width: 10px; height: 10px; border-radius: 50%; background: var(--muted-2); margin: 0 6px 0 4px; }
+.health-row.is-ok .health-dot { background: #34d399; }
+.health-row.is-warn .health-dot { background: #fbbf24; }
+.health-row.is-ko .health-dot { background: #f87171; }
+.health-text { display: flex; flex-direction: column; gap: 1px; flex: 1; min-width: 0; }
+.health-text strong { font-size: 13.5px; font-weight: 600; }
+.health-text small { font-size: 12.5px; color: var(--muted); overflow-wrap: anywhere; }
+.health-row.is-warn small, .health-row.is-ko small { color: var(--text); }
+.health-go { width: 16px; height: 16px; color: var(--muted-2); flex: 0 0 auto; }
+/* « Annuler les modifications » : seulement quand il y a quelque chose à annuler */
+form:not(.is-dirty) .save-revert { display: none; }
+
+/* Réglages : mode simple (par défaut) / expert */
+.settings-page[data-expert-mode="0"] [data-expert] { display: none !important; }
+.settings-expert { margin-top: 10px; align-items: flex-start; }
+.settings-expert > span { display: flex; flex-direction: column; gap: 1px; font-size: 14px; font-weight: 600; }
+.settings-expert small { font-size: 12px; font-weight: 400; color: var(--muted-2); }
+@media (max-width: 520px) {
+    /* barre d'enregistrement étroite : « Annuler » et « Enregistrer » côte à côte, la bordure ambre suffit */
+    .save-bar:has(.save-revert) .dirty-note { display: none; }
+    form.is-dirty .save-bar:has(.save-revert) { display: grid; grid-template-columns: 1fr 1.4fr; }
+}

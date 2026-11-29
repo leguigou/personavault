@@ -66,4 +66,7 @@ return [
     'js.unsaved.stay'         => 'Stay on this page',
     'js.unsaved.leave'        => 'Leave without saving',
     'js.chat.jump'            => 'Jump to the latest message',
+    'js.unsaved.revert' => 'Undo',
+    'js.unsaved.revert_title' => 'Undo changes: back to the saved values',
+    'js.unsaved.reverted' => 'Changes undone.',
 ];

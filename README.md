@@ -22,6 +22,10 @@ PHP 8 + SQLite, **sans framework ni build**. Un seul fichier de config, une base
 - Réglages : bouton loupe (ou « / », Ctrl+K) pour retrouver un réglage par un mot (« clé »,
   « gif », « thème »…) ; le résultat ouvre l'onglet, déplie la section et met le champ en avant.
   Un point signale l'onglet modifié mais pas encore enregistré.
+- Réglages : bilan en tête (discussions, IA de création, souvenirs, messages spontanés,
+  sauvegarde, GIF), chaque ligne menant au réglage concerné ; bouton « Annuler » pour revenir
+  aux valeurs enregistrées ; mode simple par défaut, « Mode expert » pour les réglages techniques
+  (réflexion et résumés, titres, mémoire de LM Studio, prompts internes, journal).
 - Suppressions sans confirmation (photo, prompt, souvenir, élément de relation) : l'élément
   disparaît tout de suite et « Annuler » reste proposé 6 secondes ; la demande part ensuite,
   ou dès qu'on quitte la page.

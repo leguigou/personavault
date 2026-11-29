@@ -1839,12 +1839,63 @@
             return parts.join("&");
         };
         let submitting = false;
+        // valeurs enregistrées de chaque champ, pour « Annuler les modifications »
+        const remember = (f) => [...f.elements].filter((el) => el.name && el.type !== "file" && el.name !== "_token").map((el) => ({
+            el,
+            value: el.value,
+            checked: el.checked,
+            selected: el.tagName === "SELECT" ? [...el.options].map((o) => o.selected) : null,
+        }));
         guarded.forEach((f) => {
             f.dataset.initial = snap(f);
+            const saved = remember(f);
             const check = () => f.classList.toggle("is-dirty", snap(f) !== f.dataset.initial);
             f.addEventListener("input", check);
             f.addEventListener("change", check);
             f.addEventListener("submit", () => { submitting = true; });
+
+            const bar = f.querySelector(".save-bar");
+            const submitBtn = bar?.querySelector('[type="submit"]');
+            // la fiche a déjà son lien « Annuler » (retour à la fiche) : pas de second bouton
+            if (!bar || !submitBtn || bar.querySelector("a.btn")) return;
+            const revert = document.createElement("button");
+            revert.type = "button";
+            revert.className = "btn btn-ghost save-revert";
+            revert.dataset.revert = "";
+            revert.textContent = tr("unsaved.revert");
+            revert.title = tr("unsaved.revert_title");
+            bar.insertBefore(revert, submitBtn);
+            revert.addEventListener("click", () => {
+                // lignes ajoutées ou retirées, fichier choisi : la page enregistrée est simplement rechargée
+                const reshaped = [...f.elements].some((el) => el.name && el.name !== "_token" && !saved.some((s) => s.el === el))
+                    || saved.some((s) => !s.el.isConnected) || [...f.querySelectorAll('input[type="file"]')].some((i) => i.files?.length);
+                if (reshaped) {
+                    f.classList.remove("is-dirty");
+                    location.reload();
+                    return;
+                }
+                saved.forEach(({ el, value, checked, selected }) => {
+                    let changed;
+                    if (el.type === "checkbox" || el.type === "radio") {
+                        changed = el.checked !== checked;
+                        el.checked = checked;
+                    } else if (selected) {
+                        changed = [...el.options].some((o, i) => o.selected !== selected[i]);
+                        [...el.options].forEach((o, i) => { o.selected = selected[i]; });
+                    } else {
+                        changed = el.value !== value;
+                        el.value = value;
+                    }
+                    // les affichages liés (listes, curseurs, sections conditionnelles, résumés) suivent
+                    if (changed) {
+                        el.dispatchEvent(new Event("input", { bubbles: true }));
+                        el.dispatchEvent(new Event("change", { bubbles: true }));
+                    }
+                });
+                autosizeIn(f);
+                check();
+                toast(tr("unsaved.reverted"));
+            });
         });
         const isDirty = () => guarded.some((f) => f.classList.contains("is-dirty"));
         // liens internes : fenêtre de l'app plutôt que la boîte du navigateur
@@ -2047,6 +2098,39 @@
         window.addEventListener("hashchange", fromHash);
     }
 
+    /* ------------------------------------------- réglages : mode simple / expert
+       Mode simple : les réglages techniques (data-expert) sont masqués. Le choix est gardé côté serveur.
+       Un lien, une ancre ou un résultat de recherche qui mène à un réglage technique passe en mode expert. */
+    const expertPage = document.querySelector(".settings-page[data-expert-mode]");
+    const expertToggle = document.querySelector("[data-expert-toggle]");
+    const isExpert = () => expertPage?.dataset.expertMode === "1";
+    const setExpert = (on, announce = true) => {
+        if (!expertPage || isExpert() === on) return;
+        expertPage.dataset.expertMode = on ? "1" : "0";
+        if (expertToggle) expertToggle.checked = on;
+        // un onglet technique ouvert alors qu'on repasse en mode simple : retour au premier onglet
+        if (!on && document.querySelector("[data-panel][data-expert]:not([hidden])")) tabsNav?.querySelector(".tab:not([data-expert])")?.click();
+        const body = new FormData();
+        body.append("_token", expertToggle?.dataset.token || "");
+        if (on) body.append("on", "1");
+        fetch(expertToggle?.dataset.url || "/settings/expert", { method: "POST", body, headers: { "X-Requested-With": "XMLHttpRequest" } }).catch(() => {});
+        if (announce) toast(on ? tr("settings.expert_on") : tr("settings.expert_off"));
+    };
+    // l'élément visé est-il un réglage technique ?
+    const needsExpert = (el) => !!el?.closest?.("[data-expert]");
+    if (expertPage) {
+        expertToggle?.addEventListener("change", () => setExpert(expertToggle.checked));
+        const checkHash = () => {
+            const h = (location.hash || "").replace("#", "");
+            const target = h ? (document.getElementById(h) || document.querySelector('[data-panel="' + h + '"]')) : null;
+            if (!isExpert() && needsExpert(target)) setExpert(true);
+        };
+        checkHash();
+        window.addEventListener("hashchange", checkHash);
+        // onglet technique rouvert depuis la dernière visite (sans ancre) en mode simple : premier onglet
+        if (!isExpert() && document.querySelector("[data-panel][data-expert]:not([hidden])")) tabsNav?.querySelector(".tab:not([data-expert])")?.click();
+    }
+
     /* ------------------------------------------- réglages : recherche
        Index construit à partir des libellés de la page (champs, interrupteurs, sections, explications « i ») :
        rien à tenir à jour à part. Un résultat ouvre son onglet, déplie sa section, fait défiler et met le champ en avant. */
@@ -2162,7 +2246,7 @@
                 const strong = document.createElement("strong");
                 strong.append(marked(e.label, words));
                 const small = document.createElement("small");
-                small.textContent = [e.tabName, e.section].filter(Boolean).join(" › ");
+                small.textContent = [e.tabName, e.section].filter(Boolean).join(" › ") + (needsExpert(e.target) && !isExpert() ? " · " + tr("settings.expert_badge") : "");
                 li.append(strong, small);
                 li.addEventListener("click", () => go(e));
                 li.addEventListener("mousemove", () => { if (active !== k) setActive(k); });
@@ -2172,6 +2256,7 @@
         };
         const go = (e) => {
             modalClose(ssModal);
+            if (needsExpert(e.target) && !isExpert()) setExpert(true); // réglage technique : on l'affiche
             if (e.target.matches("a[href]")) { location.href = e.target.href; return; }
             tabsNav.querySelector('[data-tab="' + e.tab + '"]')?.click();
             for (let d = e.target.closest("details"); d; d = d.parentElement?.closest("details")) d.open = true;
@@ -2222,6 +2307,28 @@
             }
         });
     }
+
+    /* ------------------------------------------- réglages : bilan, une ligne mène à son réglage */
+    document.querySelectorAll("[data-health-go]").forEach((a) => a.addEventListener("click", (e) => {
+        e.preventDefault();
+        const id = a.dataset.healthGo;
+        // même ancre déjà dans l'adresse : hashchange ne viendrait pas, on le déclenche nous-mêmes
+        history.replaceState(null, "", "#" + id);
+        window.dispatchEvent(new HashChangeEvent("hashchange"));
+        const target = document.getElementById(id);
+        if (target) {
+            setTimeout(() => {
+                target.classList.remove("ss-flash");
+                void target.offsetWidth;
+                target.classList.add("ss-flash");
+                setTimeout(() => target.classList.remove("ss-flash"), 2200);
+            }, 400);
+        } else {
+            // un onglet (IA, Sauvegarde) : on remonte jusqu'aux onglets
+            const tabs = document.querySelector("[data-tabs]");
+            if (tabs) window.scrollTo({ top: tabs.getBoundingClientRect().top + window.scrollY - (document.querySelector(".topbar")?.offsetHeight || 0) - 12, behavior: "smooth" });
+        }
+    }));
 
     /* ------------------------------------------- réglages : point sur l'onglet modifié non enregistré */
     if (tabsNav) {
@@ -2670,6 +2777,8 @@
         };
 
         btn.addEventListener("click", () => (menu.hidden ? open() : close()));
+        // valeur changée par le code (« Annuler les modifications », import…) : l'affichage suit
+        native.addEventListener("change", sync);
 
         menu.addEventListener("click", (e) => {
             const li = e.target.closest("li[data-value]");

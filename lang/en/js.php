@@ -335,4 +335,7 @@ return [
     'js.persona.photo_deleted' => 'Photo deleted.',
     'js.persona.prompt_deleted' => 'Prompt deleted.',
     'js.persona.photos_order_saved' => 'Photo order saved.',
+    'js.settings.expert_on' => 'Expert mode: technical settings shown.',
+    'js.settings.expert_off' => 'Simple mode: technical settings hidden.',
+    'js.settings.expert_badge' => 'expert mode',
 ];

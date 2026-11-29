@@ -335,4 +335,7 @@ return [
     'js.persona.photo_deleted' => 'Foto eliminada.',
     'js.persona.prompt_deleted' => 'Prompt eliminado.',
     'js.persona.photos_order_saved' => 'Orden de las fotos guardado.',
+    'js.settings.expert_on' => 'Modo experto: ajustes técnicos visibles.',
+    'js.settings.expert_off' => 'Modo simple: ajustes técnicos ocultos.',
+    'js.settings.expert_badge' => 'modo experto',
 ];

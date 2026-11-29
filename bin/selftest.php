@@ -1460,6 +1460,30 @@ try {
     $check(count($moods) >= 3 && !array_diff(array_keys($moods), CHAT_GIF_LIGHT_MOODS), 'GIF : une demande vague tire une émotion légère au hasard');
     $check(klipy_requested_media('Envoie un gif avec un bisou')[1] === 'love' && klipy_requested_media('montre un gif qui boude')[1] === 'pout'
         && klipy_requested_media('envoie un gif en attendant')[1] !== 'love', 'GIF : nouvelles émotions reconnues dans une demande');
+
+    echo PHP_EOL . '— Réglages : bilan' . PHP_EOL;
+    $byId = static fn (array $items): array => array_column($items, null, 'id');
+    $h = $byId(settings_health(['base_url' => 'http://localhost:1234/v1', 'model' => 'qwen'], []));
+    $check($h['chat']['state'] === 'ko' && $h['chat']['go'] === 'conn', 'bilan : serveur de discussion injoignable = bloquant, lien vers la connexion');
+    $h = $byId(settings_health(['base_url' => 'http://localhost:1234/v1', 'model' => 'qwen'], ['gemma', 'qwen']));
+    $check($h['chat']['state'] === 'ok', 'bilan : modèle proposé par le serveur = OK');
+    $h = $byId(settings_health(['base_url' => 'http://localhost:1234/v1', 'model' => 'absent'], ['gemma']));
+    $check($h['chat']['state'] === 'warn', 'bilan : modèle choisi absent du serveur = à vérifier');
+    $h = $byId(settings_health(['base_url' => 'http://localhost:1234/v1', 'model' => ''], ['gemma']));
+    $check($h['chat']['state'] === 'ok', 'bilan : sans modèle choisi, le choix automatique suffit');
+    $oldBackup = setting('backup_last_at', '');
+    set_setting('backup_last_at', '');
+    $check($byId(settings_health([], []))['backup']['state'] === 'warn', 'bilan : sauvegarde jamais faite = à vérifier');
+    set_setting('backup_last_at', gmdate('Y-m-d H:i:s', time() - 40 * 86400));
+    $check($byId(settings_health([], []))['backup']['state'] === 'warn', 'bilan : sauvegarde de plus de 30 jours = à vérifier');
+    set_setting('backup_last_at', gmdate('Y-m-d H:i:s', time() - 3600));
+    $check($byId(settings_health([], []))['backup']['state'] === 'ok', 'bilan : sauvegarde récente = OK');
+    set_setting('backup_last_at', $oldBackup);
+    $oldFu = setting('chat_followup_enabled', '1');
+    set_setting('chat_followup_enabled', '0');
+    $check($byId(settings_health([], []))['followup']['state'] === 'off', 'bilan : messages spontanés désactivés = gris, pas une alerte');
+    set_setting('chat_followup_enabled', $oldFu);
+    $check(settings_health_issues([['state' => 'ok'], ['state' => 'warn'], ['state' => 'ko'], ['state' => 'off']]) === 2, 'bilan : seuls les avertissements et blocages comptent');
 } catch (Throwable $e) {
     echo '  ÉCHEC exception : ' . get_class($e) . ': ' . $e->getMessage() . ' @ ' . $e->getFile() . ':' . $e->getLine() . PHP_EOL;
     $failures++;

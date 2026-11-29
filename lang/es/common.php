@@ -66,4 +66,7 @@ return [
     'js.unsaved.stay'         => 'Quedarme en la página',
     'js.unsaved.leave'        => 'Salir sin guardar',
     'js.chat.jump'            => 'Ir al último mensaje',
+    'js.unsaved.revert' => 'Deshacer',
+    'js.unsaved.revert_title' => 'Deshacer los cambios: volver a los valores guardados',
+    'js.unsaved.reverted' => 'Cambios deshechos.',
 ];

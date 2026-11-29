@@ -1596,6 +1596,7 @@ require_once __DIR__ . '/planning.php';
 require_once __DIR__ . '/harness.php';
 require_once __DIR__ . '/psy.php';
 require_once __DIR__ . '/memory_guard.php';
+require_once __DIR__ . '/settings_health.php';
 
 function render(string $view, array $data = []): void
 {

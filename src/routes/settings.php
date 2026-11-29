@@ -7,6 +7,17 @@ declare(strict_types=1);
 
 /* ---------------------------------------------------------------- réglages */
 
+/* --- mode expert des réglages : affiche les réglages techniques (JSON, depuis la page) --- */
+if ($path === '/settings/expert' && $method === 'POST') {
+    csrf_check_json();
+    $on = !empty($_POST['on']);
+    set_setting('ui_settings_expert', $on ? '1' : '0');
+    session_write_close();
+    header('Content-Type: application/json; charset=utf-8');
+    echo json_encode(['ok' => true, 'expert' => $on]);
+    exit;
+}
+
 /* --- connecteur MCP (ChatGPT, Claude…) : activer, couper, nouveau jeton (src/mcp.php) --- */
 if ($path === '/settings/mcp-server' && $method === 'POST') {
     csrf_check();
@@ -322,6 +333,7 @@ if ($path === '/settings') {
         'searchMcp' => chat_web_mcp_config(),
         'chat'       => $chatCfg,
         'chatModels'     => $chatModels,
+        'health'         => settings_health($chatCfg, $chatModels),
         'chatModelList'  => chat_models_ordered($chatModels),
         'chatReasoning' => setting('chat_reasoning_effort', 'none'),
         'style'         => ui_style(),
