@@ -869,6 +869,11 @@ function back(string $fallback = '/'): never
 
 function flash(string $type, string $message): void
 {
+    // suppression envoyée en différé par la page (« Annuler », app.js) : la page l'a déjà annoncée,
+    // aucun message ne doit attendre la page suivante
+    if (($_SERVER['HTTP_X_PV_QUIET'] ?? '') === '1' && $type === 'ok') {
+        return;
+    }
     $_SESSION['flash'][] = ['type' => $type, 'message' => $message];
 }
 

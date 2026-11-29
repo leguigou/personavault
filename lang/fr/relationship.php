@@ -15,8 +15,6 @@ return [
     'relationship.resolved' => 'Résolu',
     'relationship.active' => 'En cours',
     'relationship.delete' => 'Supprimer cet élément',
-    'relationship.delete_action' => 'Supprimer',
-    'relationship.delete_confirm' => 'Supprimer cet élément de la relation ?',
     'relationship.source' => 'Voir l’échange',
     'relationship.edit' => 'Modifier',
     'relationship.type' => 'Type',
@@ -24,4 +22,9 @@ return [
     'relationship.saved' => 'Relation enregistrée.',
     'relationship.invalid' => 'Indique un type et un contenu.',
     'logs.purpose.relationship' => 'Évolution de la relation',
+    'relationship.settings_title' => 'Réglages',
+    'relationship.entries_title' => 'Accords, évolutions, désaccords',
+    'relationship.entries_empty' => 'Rien pour l’instant. Les éléments apparaissent au fil des discussions (évolution automatique) ou quand vous les ajoutez.',
+    'relationship.add_action' => 'Ajouter',
+    'relationship.deleted' => 'Élément supprimé.',
 ];

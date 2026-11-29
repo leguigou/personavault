@@ -320,4 +320,5 @@ return [
     'oauth.error.disabled' => 'El conector MCP no está activado en los ajustes de PersonaVault.',
     'oauth.error.client' => 'ID de cliente desconocido: copia el «ID de cliente OAuth» que aparece en los ajustes de PersonaVault.',
     'oauth.error.redirect' => 'Dirección de retorno no autorizada: añádela en «URL de retorno» de los ajustes de PersonaVault.',
+    'error.photos.order' => 'Orden de fotos no válido.',
 ];

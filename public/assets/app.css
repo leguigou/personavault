@@ -5452,3 +5452,65 @@ textarea[data-autosize].input { resize: none; overflow-y: auto; max-height: 60vh
     .round-btn { width: 50px; height: 50px; }
     .round-label { font-size: 10px; letter-spacing: -.02em; }
 }
+
+/* Réglages › Prompts internes : un prompt par section repliée */
+.prompt-fold > summary {
+    display: flex; align-items: center; gap: 12px; cursor: pointer; list-style: none; padding: 4px 0;
+    -webkit-tap-highlight-color: transparent;
+}
+.prompt-fold > summary::-webkit-details-marker { display: none; }
+.prompt-fold-text { display: flex; flex-direction: column; gap: 3px; flex: 1; min-width: 0; }
+.prompt-fold-text strong { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 650; }
+.prompt-fold-text small { font-size: 12px; color: var(--muted-2); line-height: 1.45; }
+.prompt-fold > summary > svg { width: 18px; height: 18px; color: var(--muted); flex: 0 0 auto; transition: transform .2s; }
+.prompt-fold[open] > summary > svg { transform: rotate(180deg); }
+.prompt-fold-body { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; margin-top: 10px; }
+.prompt-fold-body .prompt-area { max-height: 65vh; }
+
+/* « Enregistrer » seulement après une modification (hors Réglages : classe save-when-dirty) */
+form.save-when-dirty:not(.is-dirty) .save-bar { display: none; }
+.rel-title { margin: 0; font-size: 15px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+.rel-entries { margin-top: 22px; display: flex; flex-direction: column; gap: 12px; }
+.rel-entries .mem-add-fold { margin: 0; }
+.rel-entries .mem-list { margin-top: 2px; }
+
+/* barre « Supprimé · Annuler » (app.js, undoDelete) : au-dessus de la barre du bas, compte à rebours en filet */
+.undo-bar {
+    position: fixed; left: 50%; bottom: calc(var(--tabbar-space) + 18px); z-index: 131;
+    width: min(420px, calc(100vw - 32px)); box-sizing: border-box; overflow: hidden;
+    display: flex; align-items: center; gap: 12px; padding: 8px 8px 8px 16px; border-radius: 16px;
+    background: var(--elev, #14141f); border: 1px solid var(--border); color: var(--text);
+    box-shadow: 0 18px 40px -18px var(--sh, #000);
+    opacity: 0; transform: translate(-50%, 14px); pointer-events: none;
+    transition: opacity .2s ease, transform .26s cubic-bezier(.2, .85, .25, 1);
+}
+.undo-bar.is-on { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
+.undo-text { flex: 1; min-width: 0; font-size: 14px; }
+.undo-btn {
+    flex: 0 0 auto; min-height: 40px; padding: 0 16px; border-radius: 12px; border: 0; cursor: pointer;
+    font: inherit; font-size: 14px; font-weight: 700; color: rgb(var(--acc-soft)); background: rgba(var(--acc), .14);
+}
+.undo-btn:hover, .undo-btn:focus-visible { background: rgba(var(--acc), .24); }
+.undo-time { position: absolute; left: 0; bottom: 0; height: 3px; width: 100%; background: rgb(var(--acc-soft)); transform-origin: left; transform: scaleX(0); }
+.undo-bar.is-on .undo-time { animation: undo-time var(--undo-ms, 6000ms) linear both; }
+@keyframes undo-time { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+@media (min-width: 900px) { .undo-bar { bottom: 24px; } }
+@media (max-width: 899px) { html.is-typing .undo-bar { bottom: 18px; } }
+@media (prefers-reduced-motion: reduce) { .undo-bar.is-on .undo-time { animation: none; transform: scaleX(1); } }
+
+/* galerie de la fiche : appui long / glisser pour réordonner (app.js, data-photo-sort) */
+[data-photo-sort] .shot img { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; -webkit-user-drag: none; }
+[data-photo-sort] .shot { transition: transform .18s ease, box-shadow .18s ease, opacity .18s ease; }
+[data-photo-sort] .shot.is-held { transform: scale(.96); box-shadow: 0 0 0 3px rgba(var(--acc-soft), .55); }
+[data-photo-sort] .shot.is-dragging {
+    transform: scale(1.05); z-index: 2; opacity: .92; cursor: grabbing;
+    box-shadow: 0 0 0 3px rgb(var(--acc-soft)), 0 18px 40px -16px var(--sh, #000);
+}
+[data-photo-sort].is-sorting .shot:not(.is-dragging):not(.shot-add) { opacity: .75; }
+[data-photo-sort].is-sorting, [data-photo-sort].is-sorting * { cursor: grabbing; }
+@media (hover: hover) and (pointer: fine) { [data-photo-sort] .shot:not(.is-portrait):not(.shot-add) img { cursor: grab; } }
+.only-touch { display: none; }
+@media (hover: none), (pointer: coarse) { .only-touch { display: block; } }
+.photo-menu-head { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.photo-menu-head img { width: 48px; height: 48px; border-radius: 12px; object-fit: cover; flex: 0 0 auto; background: var(--media, #12121c); }
+.photo-menu-head h2 { margin: 0; }

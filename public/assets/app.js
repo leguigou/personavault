@@ -200,6 +200,106 @@
         toast._t = setTimeout(() => el.classList.remove("is-on"), m.text ? 3200 : 2200);
     };
 
+    /* ------------------------------- suppression avec « Annuler »
+       L'élément disparaît tout de suite ; la demande ne part qu'après quelques secondes (ou quand on
+       quitte la page), si l'on n'a pas touché « Annuler ». Rien à restaurer côté serveur.
+       undoDelete({ action, body, label, hide, restore, onDone }) ; formulaire : data-undo="Texte"
+       (l'élément masqué est le [data-undo-item] qui l'entoure). */
+    const UNDO_MS = 6000;
+    let undoJob = null;
+    let undoEl = null;
+    const undoBar = () => {
+        if (undoEl) return undoEl;
+        undoEl = document.createElement("div");
+        undoEl.className = "undo-bar";
+        undoEl.setAttribute("role", "status");
+        undoEl.setAttribute("aria-live", "polite");
+        undoEl.innerHTML = '<span class="undo-text"></span><button type="button" class="undo-btn"></button><span class="undo-time" aria-hidden="true"></span>';
+        undoEl.querySelector(".undo-btn").textContent = tr("undo.cancel");
+        undoEl.querySelector(".undo-btn").addEventListener("click", () => undoJob?.cancel());
+        document.body.appendChild(undoEl);
+        return undoEl;
+    };
+    const undoHide = () => undoEl?.classList.remove("is-on");
+    const undoCommit = (job, leaving = false) => {
+        if (job.done) return;
+        job.done = true;
+        clearTimeout(job.timer);
+        if (undoJob === job) { undoJob = null; undoHide(); }
+        // X-PV-Quiet : pas de message « supprimé » laissé en session pour la page suivante
+        fetch(job.action, { method: "POST", body: job.body, headers: { "X-PV-Quiet": "1" }, credentials: "same-origin", keepalive: true, redirect: "manual" })
+            .then((res) => {
+                if (!(res.ok || res.type === "opaqueredirect" || (res.status >= 300 && res.status < 400))) throw new Error(String(res.status));
+                job.onDone?.();
+            })
+            .catch(() => {
+                if (leaving) return;
+                job.restore?.();
+                toast(tr("undo.failed"), true);
+            });
+    };
+    const undoDelete = ({ action, body, label, hide, restore, onDone }) => {
+        if (undoJob) undoCommit(undoJob); // une seule suppression en attente : la précédente part
+        hide?.();
+        const job = { action, body, restore, onDone, done: false };
+        job.cancel = () => {
+            if (job.done) return;
+            job.done = true;
+            clearTimeout(job.timer);
+            undoJob = null;
+            undoHide();
+            restore?.();
+        };
+        job.timer = setTimeout(() => undoCommit(job), UNDO_MS);
+        undoJob = job;
+        const bar = undoBar();
+        bar.querySelector(".undo-text").textContent = label || tr("undo.deleted");
+        bar.classList.remove("is-on");
+        void bar.offsetWidth; // relance l'animation du compte à rebours
+        bar.style.setProperty("--undo-ms", UNDO_MS + "ms");
+        bar.classList.add("is-on");
+    };
+    // compteur « Photos 3 » / « Prompts 2 » de la section qui contient l'élément
+    const bumpCount = (node, delta) => {
+        const c = node?.closest(".panel")?.querySelector(".panel-head .count");
+        if (c) c.textContent = String(Math.max(0, (parseInt(c.textContent, 10) || 0) + delta));
+    };
+    // photo de la fiche : retirée de la galerie tout de suite, supprimée après le délai
+    const photoDelete = (img, token) => {
+        const shot = img.closest(".shot");
+        const isPortrait = img.dataset.portrait === "1";
+        const body = new FormData();
+        body.append("_token", token);
+        undoDelete({
+            action: "/photos/" + img.dataset.photoId + "/delete",
+            body,
+            label: tr("persona.photo_deleted"),
+            hide: () => { shot.hidden = true; bumpCount(shot, -1); },
+            restore: () => { shot.hidden = false; bumpCount(shot, 1); },
+            // le portrait change aussi la couverture : page rechargée pour l'afficher à jour
+            onDone: () => { shot.remove(); if (isPortrait && !document.hidden) location.reload(); },
+        });
+    };
+
+    // on quitte la page (lien, autre formulaire, onglet fermé, appli en arrière-plan) : la suppression part
+    window.addEventListener("pagehide", () => { if (undoJob) undoCommit(undoJob, true); });
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden" && undoJob) undoCommit(undoJob, true); });
+    document.addEventListener("submit", (e) => {
+        const form = e.target;
+        if (!(form instanceof HTMLFormElement) || !form.dataset.undo) return;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        const item = form.closest("[data-undo-item]") || form;
+        undoDelete({
+            action: form.action,
+            body: new FormData(form),
+            label: form.dataset.undo,
+            hide: () => { item.hidden = true; },
+            restore: () => { item.hidden = false; },
+            onDone: () => item.remove(),
+        });
+    }, true);
+
     /* ------------------------------- formulaires : ne jamais bloquer en silence */
     document.addEventListener(
         "submit",
@@ -1162,19 +1262,18 @@
         function deletePrompt() {
             if (!current) return;
             closeSheet();
-            const f = document.createElement("form");
-            f.method = "post";
-            f.action = "/prompts/" + current + "/delete";
-            f.hidden = true;
-            f.dataset.confirm = pe.dataset.deleteConfirm;
-            const t = document.createElement("input");
-            t.type = "hidden";
-            t.name = "_token";
-            t.value = form.querySelector("[name=_token]").value;
-            f.appendChild(t);
-            document.body.appendChild(f);
-            if (f.requestSubmit) f.requestSubmit();
-            else f.submit();
+            const card = document.querySelector('.prompt[data-prompt-id="' + current + '"]');
+            const body = new FormData();
+            body.append("_token", form.querySelector("[name=_token]").value);
+            modalClose(pe);
+            undoDelete({
+                action: "/prompts/" + current + "/delete",
+                body,
+                label: tr("persona.prompt_deleted"),
+                hide: () => { if (card) { card.hidden = true; bumpCount(card, -1); } },
+                restore: () => { if (card) { card.hidden = false; bumpCount(card, 1); } },
+                onDone: () => card?.remove(),
+            });
         }
 
         /* ---- ouverture */
@@ -1848,6 +1947,20 @@
                     const t = val("chat_title_model")?.value || "remote";
                     el.textContent = t === "off" ? tr("settings.sum_titles_off")
                         : t === "chat" ? tr("settings.sum_titles_local") : tr("settings.sum_titles_remote");
+                } else if (el.dataset.foldSum === "conn") {
+                    // fournisseur · modèle (texte affiché des listes, pas la valeur technique)
+                    const label = (n) => { const f = val(n); return f?.tagName === "SELECT" ? f.options[f.selectedIndex]?.text.replace(/^★\s*/, "") || "" : (f?.value || "").trim(); };
+                    el.textContent = [label("chat_provider"), label("chat_model") || tr("settings.sum_conn_nomodel")].filter(Boolean).join(" · ");
+                } else if (el.dataset.foldSum === "memory") {
+                    const r = val("chat_reasoning_effort");
+                    el.textContent = tr("settings.sum_memory", { reasoning: (r?.options[r.selectedIndex]?.text || "").replace(/\s*\(.*\)$/, ""), n: val("chat_memory_threshold")?.value || "" });
+                } else if (el.dataset.foldSum === "klipy") {
+                    const typed = (val("klipy_api_key")?.value || "").trim() !== "";
+                    const saved = document.querySelector("[data-klipy-saved]")?.dataset.klipySaved === "1" && !val("klipy_api_key_clear")?.checked;
+                    el.textContent = typed || saved ? tr("settings.sum_klipy_on") : tr("settings.sum_klipy_off");
+                } else if (el.dataset.foldSum === "lms") {
+                    const idle = document.querySelector('b[data-out="idle"]')?.textContent || "";
+                    el.textContent = [val("lms_single_model")?.checked ? tr("settings.sum_lms_single") : tr("settings.sum_lms_multi"), tr("settings.sum_lms_idle", { idle })].join(" · ");
                 } else if (el.dataset.foldSum === "followup") {
                     const on = val("chat_followup_enabled")?.checked;
                     el.textContent = on
@@ -2202,7 +2315,8 @@
         const open = (img) => {
             // une image hors galerie peut s'y rattacher (couverture de la fiche → photos de la fiche)
             const group = img.closest("[data-gallery]") || (img.dataset.galleryOf ? document.querySelector(img.dataset.galleryOf) : null);
-            let imgs = group ? [...group.querySelectorAll("[data-full]")] : [img];
+            // sans les photos en cours de suppression (masquées, « Annuler » encore possible)
+            let imgs = group ? [...group.querySelectorAll("[data-full]")].filter((x) => !x.closest("[hidden]")) : [img];
             // l'image touchée : elle-même, ou la même photo dans la galerie ; sinon en tête de liste
             let start = imgs.indexOf(img);
             if (start < 0) start = imgs.findIndex((x) => x.dataset.full === img.dataset.full);
@@ -2295,7 +2409,8 @@
         btnDelete.addEventListener("click", () => {
             const src = sources[index];
             if (!actions || !src?.dataset.photoId) return;
-            postForm("/photos/" + src.dataset.photoId + "/delete", actions.dataset.deleteConfirm);
+            close();
+            photoDelete(src, actions.dataset.token);
         });
 
         lb.addEventListener("click", (e) => {
@@ -2694,6 +2809,175 @@
         el.hidden = true;
         document.body.style.overflow = "";
     };
+
+    /* ------------------------------- galerie de la fiche : réordonner, menu d'une photo
+       Souris : glisser une vignette ; clic droit = menu.
+       Doigt : appui long puis glisser = déplacer ; appui long puis lâcher = menu (portrait, déplacer, supprimer).
+       Le portrait reste en tête (couverture) : il ne se déplace pas et on ne dépose rien devant lui. */
+    const sortGal = document.querySelector("[data-photo-sort]");
+    if (sortGal) {
+        const token = sortGal.dataset.token || "";
+        const menu = document.getElementById("photo-menu");
+        const HOLD_MS = 450;
+        let st = null;          // geste en cours
+        let suppress = false;   // le clic qui suit un appui long ou un glisser n'ouvre pas la visionneuse
+        const shots = () => [...sortGal.querySelectorAll(".shot:not(.shot-add)")];
+        const movable = (shot) => shot && !shot.classList.contains("shot-add") && !shot.classList.contains("is-portrait") && !shot.hidden;
+        const order = () => shots().map((sh) => sh.querySelector("img[data-photo-id]")?.dataset.photoId).filter(Boolean);
+        const restoreOrder = (ids) => {
+            const add = sortGal.querySelector(".shot-add");
+            ids.forEach((id) => {
+                const sh = sortGal.querySelector('img[data-photo-id="' + id + '"]')?.closest(".shot");
+                if (sh) sortGal.insertBefore(sh, add);
+            });
+        };
+        const save = async (before) => {
+            const ids = order();
+            if (ids.join(",") === before.join(",")) return;
+            const body = new FormData();
+            body.append("_token", token);
+            ids.forEach((id) => body.append("ids[]", id));
+            try {
+                const res = await fetch(sortGal.dataset.photoSort, { method: "POST", body, headers: { "X-Requested-With": "XMLHttpRequest" } });
+                const d = await res.json().catch(() => ({}));
+                if (!res.ok || !d.ok) throw new Error(d.error || String(res.status));
+                toast(tr("persona.photos_order_saved"));
+            } catch (err) {
+                restoreOrder(before);
+                toast(tr("common.error", { message: err.message }), true);
+            }
+        };
+        const openMenu = (img) => {
+            if (!menu) return;
+            const shot = img.closest(".shot");
+            const list = shots().filter((sh) => !sh.hidden);
+            const movables = list.filter(movable);
+            const at = movables.indexOf(shot);
+            menu.target = img;
+            const thumb = menu.querySelector("[data-photo-menu-thumb]");
+            if (thumb) thumb.src = img.currentSrc || img.src;
+            menu.querySelector('[data-photo-menu="portrait"]').hidden = img.dataset.portrait === "1";
+            menu.querySelector('[data-photo-menu="before"]').hidden = at <= 0;
+            menu.querySelector('[data-photo-menu="after"]').hidden = at < 0 || at >= movables.length - 1;
+            modalOpen(menu);
+            menu.querySelector(".action-row:not([hidden])")?.focus();
+        };
+        menu?.addEventListener("click", (e) => {
+            const btn = e.target.closest("[data-photo-menu]");
+            const img = menu.target;
+            if (!btn || !img) return;
+            const what = btn.dataset.photoMenu;
+            modalClose(menu);
+            if (what === "open") {
+                suppress = false;
+                img.click();
+            } else if (what === "portrait") {
+                const f = document.createElement("form");
+                f.method = "post";
+                f.action = "/photos/" + img.dataset.photoId + "/avatar";
+                f.hidden = true;
+                const t = document.createElement("input");
+                t.type = "hidden";
+                t.name = "_token";
+                t.value = token;
+                f.appendChild(t);
+                document.body.appendChild(f);
+                f.submit();
+            } else if (what === "delete") {
+                photoDelete(img, token);
+            } else if (what === "before" || what === "after") {
+                const before = order();
+                const shot = img.closest(".shot");
+                const movables = shots().filter(movable);
+                const k = movables.indexOf(shot);
+                const other = movables[what === "before" ? k - 1 : k + 1];
+                if (!other) return;
+                if (what === "before") other.before(shot); else other.after(shot);
+                save(before);
+                img.focus();
+            }
+        });
+
+        const startDrag = () => {
+            clearTimeout(st.timer);
+            st.mode = "drag";
+            st.before = order();
+            st.shot.classList.remove("is-held");
+            st.shot.classList.add("is-dragging");
+            sortGal.classList.add("is-sorting");
+        };
+        const finish = (e) => {
+            if (!st || (e && e.pointerId !== st.id)) return;
+            clearTimeout(st.timer);
+            const g = st;
+            st = null;
+            g.shot.classList.remove("is-held", "is-dragging");
+            sortGal.classList.remove("is-sorting");
+            if (g.mode === "drag") {
+                suppress = true;
+                save(g.before);
+            } else if (g.mode === "held" && e?.type === "pointerup") {
+                suppress = true;
+                openMenu(g.img);
+            }
+            if (suppress) setTimeout(() => { suppress = false; }, 350);
+        };
+        sortGal.addEventListener("pointerdown", (e) => {
+            const img = e.target.closest(".shot img[data-photo-id]");
+            if (!img || e.button > 0) return;
+            const shot = img.closest(".shot");
+            st = { img, shot, id: e.pointerId, type: e.pointerType, x: e.clientX, y: e.clientY, mode: "wait" };
+            st.timer = setTimeout(() => {
+                if (!st || st.mode !== "wait") return;
+                st.mode = "held";
+                shot.classList.add("is-held");
+                navigator.vibrate?.(12);
+            }, HOLD_MS);
+        });
+        window.addEventListener("pointermove", (e) => {
+            if (!st || e.pointerId !== st.id) return;
+            const far = Math.hypot(e.clientX - st.x, e.clientY - st.y) > 8;
+            if (st.mode === "wait" && far) {
+                if (st.type === "mouse" && movable(st.shot)) startDrag();
+                else { clearTimeout(st.timer); st = null; return; } // le doigt fait défiler la page
+            } else if (st.mode === "held" && far) {
+                if (!movable(st.shot)) return; // le portrait ne se déplace pas ; lâcher ouvrira le menu
+                startDrag();
+            }
+            if (st?.mode !== "drag") return;
+            e.preventDefault();
+            const over = document.elementFromPoint(e.clientX, e.clientY)?.closest(".shot");
+            if (!over || over === st.shot || !sortGal.contains(over) || !movable(over)) return;
+            // l'ordre dans la page décide du côté : on passe derrière une vignette située après, devant une située avant
+            if (st.shot.compareDocumentPosition(over) & Node.DOCUMENT_POSITION_FOLLOWING) over.after(st.shot);
+            else over.before(st.shot);
+        }, { passive: false });
+        window.addEventListener("pointerup", finish);
+        window.addEventListener("pointercancel", finish);
+        // doigt maintenu : la page ne défile pas pendant qu'on déplace la photo
+        sortGal.addEventListener("touchmove", (e) => { if (st && st.mode !== "wait") e.preventDefault(); }, { passive: false });
+        sortGal.addEventListener("dragstart", (e) => { if (e.target.closest(".shot img")) e.preventDefault(); });
+        sortGal.addEventListener("contextmenu", (e) => {
+            const img = e.target.closest(".shot img[data-photo-id]");
+            if (!img) return;
+            e.preventDefault(); // pas de menu « Enregistrer l'image » du navigateur
+            if (!st || st.type === "mouse") openMenu(img);
+        });
+        sortGal.addEventListener("keydown", (e) => {
+            const img = e.target.closest?.(".shot img[data-photo-id]");
+            if (img && (e.key === "ContextMenu" || (e.shiftKey && e.key === "F10"))) {
+                e.preventDefault();
+                openMenu(img);
+            }
+        });
+        // le clic qui suit le geste : ni visionneuse, ni fermeture du menu tout juste ouvert (il tombe sur son fond)
+        document.addEventListener("click", (e) => {
+            if (!suppress) return;
+            suppress = false;
+            e.preventDefault();
+            e.stopImmediatePropagation();
+        }, true);
+    }
 
     /* liste des discussions : appui long (mobile), clic droit ou « ⋯ » → menu d'actions */
     const convSheet = document.getElementById("conv-actions");

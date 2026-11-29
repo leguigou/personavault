@@ -447,4 +447,6 @@ return [
     'mcplog.write' => 'Écriture',
     'mcplog.failed' => 'échec',
     'mcplog.link' => 'Journal du connecteur ({count} appels)',
+    'settings.klipy.title' => 'Médias KLIPY (GIF, stickers)',
+    'settings.lms.title' => 'Mémoire de LM Studio',
 ];

@@ -1421,6 +1421,13 @@ try {
     $check(ctx_purge_ask_read() === null, 'fenêtre réduite : pas de purge proposée (le modèle chargé, plus grand, suffit)');
     ctx_purge_ask('Lina', 16384, 32768);
     $check((ctx_purge_ask_read()['new'] ?? 0) === 32768, 'fenêtre agrandie : purge proposée');
+    $_SESSION['flash'] = [];
+    $_SERVER['HTTP_X_PV_QUIET'] = '1';
+    flash('ok', 'Élément supprimé.');
+    flash('error', 'Échec');
+    unset($_SERVER['HTTP_X_PV_QUIET']);
+    $check(array_column($_SESSION['flash'], 'type') === ['error'], 'suppression différée (« Annuler ») : pas de message de réussite laissé pour la page suivante, les erreurs restent');
+    $_SESSION['flash'] = [];
     $js = (string) file_get_contents(dirname(__DIR__) . '/public/assets/app.js');
     $check(str_contains($js, 'Number(inst.ctx) >= wantCtx'), 'discussion : purge proposée seulement si le modèle est chargé avec une fenêtre plus petite');
 } catch (Throwable $e) {

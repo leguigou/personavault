@@ -444,4 +444,6 @@ return [
     'mcplog.write' => 'Write',
     'mcplog.failed' => 'failed',
     'mcplog.link' => 'Connector log ({count} calls)',
+    'settings.klipy.title' => 'KLIPY media (GIFs, stickers)',
+    'settings.lms.title' => 'LM Studio memory',
 ];

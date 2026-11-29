@@ -256,8 +256,15 @@ $klipyHasKey = $keyPreviews['klipy'] !== '';
             <p class="hint" id="chat-user-profile-help" data-show-if="chat_user_profile_enabled=1"<?= $profileEnabled ? '' : ' hidden' ?>><?= e(t('settings.user_profile.help')) ?></p>
         </section>
 
-        <section class="settings-card">
-        <h3 class="settings-card-title"><?= e(t('settings.chat.connection_title')) ?> <?= $info('chat-model', t('settings.info.chat_model_label')) ?></h3>
+        <!-- replié avec un résumé (fournisseur · modèle) ; ouvert tant qu'aucun modèle n'est choisi -->
+        <details class="settings-card settings-fold"<?= trim((string) $chat['model']) === '' ? ' open' : '' ?>>
+            <summary>
+                <span class="fold-text">
+                    <span class="fold-title"><?= e(t('settings.chat.connection_title')) ?> <?= $info('chat-model', t('settings.info.chat_model_label')) ?></span>
+                    <span class="fold-sum" data-fold-sum="conn"></span>
+                </span>
+            </summary>
+            <div class="fold-body">
         <div class="row2">
             <div class="field">
                 <span><?= e(t('settings.field.provider')) ?></span>
@@ -319,10 +326,17 @@ $klipyHasKey = $keyPreviews['klipy'] !== '';
         <button type="button" class="btn btn-ghost btn-sm" data-connection-test="/settings/chat/test"
                 data-test-fields="chat_base_url chat_model chat_api_key" aria-controls="test-chat-status"><?= e(t('settings.ia.test')) ?></button>
         <p class="llm-status" id="test-chat-status" role="status" hidden></p>
-        </section>
+            </div>
+        </details>
 
-        <section class="settings-card">
-        <h3 class="settings-card-title"><?= e(t('settings.chat.memory_title')) ?> <?= $info('compression', t('settings.info.compression_label')) ?></h3>
+        <details class="settings-card settings-fold">
+            <summary>
+                <span class="fold-text">
+                    <span class="fold-title"><?= e(t('settings.chat.memory_title')) ?> <?= $info('compression', t('settings.info.compression_label')) ?></span>
+                    <span class="fold-sum" data-fold-sum="memory"></span>
+                </span>
+            </summary>
+            <div class="fold-body">
         <div class="field">
             <span><?= e(t('settings.chat.reasoning')) ?> <?= $info('reasoning', t('settings.info.reasoning_label')) ?></span>
             <div class="sel" data-sel>
@@ -351,10 +365,18 @@ $klipyHasKey = $keyPreviews['klipy'] !== '';
                 <small><?= e(t('settings.chat.target_help')) ?></small>
             </label>
         </div>
-        </section>
+            </div>
+        </details>
 
-        <section class="settings-card">
-            <label class="field">
+        <details class="settings-card settings-fold">
+            <summary>
+                <span class="fold-text">
+                    <span class="fold-title"><?= e(t('settings.klipy.title')) ?></span>
+                    <span class="fold-sum" data-fold-sum="klipy"></span>
+                </span>
+            </summary>
+            <div class="fold-body">
+            <label class="field" data-klipy-saved="<?= $klipyHasKey ? '1' : '0' ?>">
                 <span><?= e(t('settings.chat.klipy_key')) ?></span>
                 <input class="input" type="password" name="klipy_api_key" maxlength="255" autocomplete="new-password" spellcheck="false"
                        placeholder="<?= e($klipyHasKey ? t('settings.ia.api_key_keep') : t('settings.chat.klipy_empty')) ?>">
@@ -372,7 +394,8 @@ $klipyHasKey = $keyPreviews['klipy'] !== '';
                 <?= e($klipyHasKey ? t('settings.chat.klipy_test_saved') : t('settings.chat.klipy_test')) ?>
             </button>
             <p class="llm-status" id="test-klipy-status" role="status" hidden></p>
-        </section>
+            </div>
+        </details>
 
         <?php if ($keyPreviews['brave'] !== ''): ?>
             <section class="settings-card">
@@ -673,25 +696,29 @@ $klipyHasKey = $keyPreviews['klipy'] !== '';
             </div>
         </details>
 
-        <!-- un seul modèle à la fois dans LM Studio : les autres sont déchargés à chaque changement -->
-        <div class="settings-card single-model">
+        <!-- mémoire de LM Studio : un seul modèle à la fois, libération après inactivité -->
+        <?php $idleMin = (int) setting('lms_idle_unload_minutes', '0'); ?>
+        <details class="settings-card settings-fold">
+            <summary>
+                <span class="fold-text">
+                    <span class="fold-title"><?= e(t('settings.lms.title')) ?></span>
+                    <span class="fold-sum" data-fold-sum="lms"></span>
+                </span>
+            </summary>
+            <div class="fold-body">
             <label class="check">
                 <input type="checkbox" name="lms_single_model" value="1" <?= setting('lms_single_model', '1') === '1' ? 'checked' : '' ?>>
                 <span><?= e(t('settings.single_model.label')) ?></span>
             </label>
             <p class="hint"><?= e(t('settings.single_model.hint')) ?></p>
-        </div>
-
-        <!-- libérer la mémoire de LM Studio après un temps d'inactivité (0 = jamais) -->
-        <?php $idleMin = (int) setting('lms_idle_unload_minutes', '0'); ?>
-        <div class="settings-card">
             <label class="field range-field">
                 <span><?= e(t('settings.idle_unload.label')) ?> <b data-out="idle"><?= e($idleMin === 0 ? t('settings.idle_unload.never') : idle_duration_label($idleMin)) ?></b></span>
                 <input class="range" type="range" name="lms_idle_unload_minutes" min="0" max="480" step="30"
                        value="<?= $idleMin ?>" data-out="idle" data-format="idle">
                 <small><?= e(t('settings.idle_unload.hint')) ?></small>
             </label>
-        </div>
+            </div>
+        </details>
 
         <div class="form-actions save-bar">
             <span class="dirty-note"><?= e(t('settings.dirty')) ?></span>
@@ -927,15 +954,21 @@ $klipyHasKey = $keyPreviews['klipy'] !== '';
         foreach ($promptLabels as $pk => [$plabel, $phelp]):
             $custom = engine_prompt_is_custom($pk);
         ?>
-            <div class="prompt-block">
-                <div class="prompt-head">
-                    <h3><?= e($plabel) ?><?= $custom ? ' <span class="pill">' . e(t('settings.prompts.custom')) . '</span>' : '' ?></h3>
+            <!-- un prompt par section repliée : la liste reste courte, le texte s'ouvre en grand -->
+            <details class="prompt-block prompt-fold">
+                <summary>
+                    <span class="prompt-fold-text">
+                        <strong><?= e($plabel) ?><?= $custom ? ' <span class="pill">' . e(t('settings.prompts.custom')) . '</span>' : '' ?></strong>
+                        <small><?= e($phelp) ?></small>
+                    </span>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                </summary>
+                <div class="prompt-fold-body">
+                    <textarea class="input prompt-area" name="prompt_<?= e($pk) ?>" rows="6" aria-label="<?= e($plabel) ?>"
+                              data-default="<?= e($defaults[$pk]) ?>"><?= e(engine_prompt($pk)) ?></textarea>
                     <button type="button" class="mini" data-reset-prompt="<?= e($pk) ?>"><?= e(t('settings.prompts.reset')) ?></button>
                 </div>
-                <p class="hint"><?= e($phelp) ?></p>
-                <textarea class="input prompt-area" name="prompt_<?= e($pk) ?>" rows="6"
-                          data-default="<?= e($defaults[$pk]) ?>"><?= e(engine_prompt($pk)) ?></textarea>
-            </div>
+            </details>
         <?php endforeach; ?>
 
         <div class="form-actions save-bar">

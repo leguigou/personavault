@@ -16,6 +16,12 @@ PHP 8 + SQLite, **sans framework ni build**. Un seul fichier de config, une base
   attributs saisis ligne par ligne (nom / valeur), zones de texte qui grandissent avec le
   contenu, réglages techniques repliés ; la barre du bas s'efface pendant la saisie et les
   fenêtres d'édition restent au-dessus du clavier.
+- Galerie : glisser une photo pour changer l'ordre (souris), ou appui long puis glisser (doigt) ;
+  appui long seul ou clic droit = menu de la photo (voir en grand, portrait, déplacer, supprimer).
+  Le portrait reste en tête.
+- Suppressions sans confirmation (photo, prompt, souvenir, élément de relation) : l'élément
+  disparaît tout de suite et « Annuler » reste proposé 6 secondes ; la demande part ensuite,
+  ou dès qu'on quitte la page.
 - Portrait + galerie photos (conversion WebP automatique, miniatures, orientation EXIF).
 - Prompts rangeables par type : système, image, négatif, vidéo, autre.
 - Recherche plein texte, filtres par tags, vue grille ou liste, favoris.

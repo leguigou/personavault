@@ -77,6 +77,30 @@ if ($action === 'photos' && $method === 'POST') {
     redirect('/p/' . $slug);
 }
 
+/* ordre des photos de la galerie (glisser-déposer sur la fiche) : ids dans le nouvel ordre, JSON */
+if ($action === 'photos-order' && $method === 'POST') {
+    csrf_check_json();
+    session_write_close();
+    header('Content-Type: application/json; charset=utf-8');
+    $ids = is_array($_POST['ids'] ?? null) ? array_values(array_unique(array_map('intval', $_POST['ids']))) : [];
+    $own = array_map('intval', array_column(fetch_photos($pid), 'id'));
+    if ($ids === [] || array_diff($ids, $own) !== []) {
+        http_response_code(400);
+        echo json_encode(['ok' => false, 'error' => t('error.photos.order')], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+    // les photos absentes de la liste (ajoutées entre-temps) gardent leur ordre, après les autres
+    $order = array_merge($ids, array_values(array_diff($own, $ids)));
+    db_tx(static function (PDO $pdo) use ($order, $pid): void {
+        $stmt = $pdo->prepare('UPDATE photos SET sort = ? WHERE id = ? AND persona_id = ?');
+        foreach ($order as $i => $id) {
+            $stmt->execute([$i + 1, $id, $pid]);
+        }
+    });
+    echo json_encode(['ok' => true, 'order' => $order], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
 if ($action === 'prompts' && $method === 'POST') {
     csrf_check();
     $body = trim((string) ($_POST['body'] ?? ''));

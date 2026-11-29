@@ -165,6 +165,21 @@ await post('/p/smoke-test', { name: 'Smoke Test', tagline: 'modifié', descripti
     expect(edit.includes('data-meta-edit') && edit.includes('value="Lyon"') && edit.includes('class="fsec-nav"') && edit.includes('class="fsec-more"'),
         'formulaire de la fiche : parties, attributs en lignes et réglages avancés repliés');
 }
+{
+    // galerie : ordre des photos (glisser-déposer) ; une photo d'une autre fiche est refusée
+    const show = await (await http('/p/camille-lefebvre')).text();
+    const ids = [...new Set([...show.matchAll(/data-photo-id="(\d+)"/g)].map((m) => m[1]))];
+    const ok = await http('/p/camille-lefebvre/photos-order', { method: 'POST', ajax: true, form: [['_token', csrf], ...ids.reverse().map((i) => ['ids[]', i])] });
+    const okJson = await ok.json().catch(() => ({}));
+    expect(ids.length > 0 && ok.status === 200 && okJson.ok === true, 'galerie : nouvel ordre des photos enregistré');
+    const bad = await http('/p/camille-lefebvre/photos-order', { method: 'POST', ajax: true, form: [['_token', csrf], ['ids[]', '999999']] });
+    expect(bad.status === 400, 'galerie : une photo qui n’est pas à la fiche est refusée');
+    expect(show.includes('id="photo-menu"') && show.includes('data-photo-sort="/p/camille-lefebvre/photos-order"'), 'fiche : menu des photos et tri présents');
+    const rel = await (await http('/p/camille-lefebvre/relationship')).text();
+    expect(rel.includes('save-when-dirty') && rel.includes('class="rel-entries"'), 'relation : réglages enregistrés après modification, éléments à part');
+    const set = await (await http('/settings')).text();
+    expect(set.includes('data-fold-sum="conn"') && set.includes('data-fold-sum="lms"') && set.includes('class="prompt-block prompt-fold"'), 'réglages : connexion, mémoire LM Studio et prompts internes repliés');
+}
 await post('/p', { name: '' }, '/p (nom vide)');
 await post('/p/smoke-test/favorite', { _token: 'mauvais' }, '/p/smoke-test/favorite (jeton faux)');
 await post('/chat', { persona_id: '2' });
