@@ -1430,6 +1430,36 @@ try {
     $_SESSION['flash'] = [];
     $js = (string) file_get_contents(dirname(__DIR__) . '/public/assets/app.js');
     $check(str_contains($js, 'Number(inst.ctx) >= wantCtx'), 'discussion : purge proposée seulement si le modèle est chargé avec une fenêtre plus petite');
+
+    echo PHP_EOL . '— GIF variés (KLIPY)' . PHP_EOL;
+    $check(klipy_shuffle(), 'GIF : variété active par défaut');
+    $check(count(array_filter(CHAT_GIF_QUERIES, static fn (array $q) => count($q) >= 5)) === count(CHAT_GIF_QUERIES)
+        && array_keys(CHAT_GIF_MOOD_HINTS) === array_keys(CHAT_GIF_QUERIES), 'GIF : au moins 5 recherches par émotion, chacune expliquée au modèle');
+    $first = static fn (int $pid, int $pick) => klipy_queries_for('celebrate', $pid, static fn ($min, $max) => min($max, $pick))[0];
+    $check(klipy_queries_for('celebrate', 7, static fn ($a, $b) => 0) === klipy_queries_for('celebrate', 7, static fn ($a, $b) => 0), 'GIF : les « goûts » d’un persona sont stables');
+    $tops = [];
+    foreach (range(1, 12) as $pid) {
+        $tops[] = $first($pid, 0);
+    }
+    $check(count(array_unique($tops)) >= 3, 'GIF : des personas différents ne cherchent pas les mêmes mots (' . count(array_unique($tops)) . ' recherches de tête sur 12 personas)');
+    $q = klipy_queries_for('wink', 3);
+    $check(count($q) === count(CHAT_GIF_QUERIES['wink']) && !array_diff(CHAT_GIF_QUERIES['wink'], $q), 'GIF : toutes les variantes restent disponibles en secours');
+    [$fresh, $other] = klipy_pick_url(['a', 'b', 'c', 'd'], ['a'], ['b', 'c'], static fn ($min, $max) => $min);
+    $check($fresh === 'd' && $other === 'b', 'GIF : jamais un média déjà vu dans la conversation, de préférence un inédit partout');
+    [$fresh, $other] = klipy_pick_url(['a', 'b'], ['a'], ['b']);
+    $check($fresh === '' && $other === 'b', 'GIF : à défaut d’inédit partout, un média au moins inédit dans la conversation');
+    $picked = [];
+    for ($i = 0; $i < 40; $i++) {
+        $picked[klipy_pick_url(['u1', 'u2', 'u3', 'u4', 'u5'], [], [])[0]] = true;
+    }
+    $check(count($picked) >= 3, 'GIF : le résultat est tiré au hasard dans la page, plus toujours le premier');
+    $moods = [];
+    for ($i = 0; $i < 40; $i++) {
+        $moods[klipy_requested_media('Envoie-moi un gif')[1] ?? ''] = true;
+    }
+    $check(count($moods) >= 3 && !array_diff(array_keys($moods), CHAT_GIF_LIGHT_MOODS), 'GIF : une demande vague tire une émotion légère au hasard');
+    $check(klipy_requested_media('Envoie un gif avec un bisou')[1] === 'love' && klipy_requested_media('montre un gif qui boude')[1] === 'pout'
+        && klipy_requested_media('envoie un gif en attendant')[1] !== 'love', 'GIF : nouvelles émotions reconnues dans une demande');
 } catch (Throwable $e) {
     echo '  ÉCHEC exception : ' . get_class($e) . ': ' . $e->getMessage() . ' @ ' . $e->getFile() . ':' . $e->getLine() . PHP_EOL;
     $failures++;

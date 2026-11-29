@@ -73,6 +73,9 @@ PHP 8 + SQLite, **sans framework ni build**. Un seul fichier de config, une base
 - Titres de discussion générés automatiquement.
 - Export d'une conversation (réglages de la discussion › Exporter) : texte brut, Markdown
   ou page imprimable (`/chat/{id}/print`) à « Enregistrer en PDF » depuis le navigateur.
+- GIF, stickers et clips spontanés (KLIPY) variés : plusieurs recherches par émotion (13 émotions),
+  des « goûts » propres à chaque persona, un résultat tiré au hasard, et les médias déjà envoyés
+  récemment dans n'importe quelle discussion sont évités. Seuls ces mots-clés partent chez KLIPY.
 - Réglages par personnage : modèle, température, longueur, fenêtre de contexte, consigne,
   recherche d'informations autorisée ou non.
 - Fenêtre de contexte : purge du modèle proposée seulement quand LM Studio l'a chargé avec une
