@@ -179,6 +179,8 @@ await post('/p/smoke-test', { name: 'Smoke Test', tagline: 'modifié', descripti
     expect(rel.includes('save-when-dirty') && rel.includes('class="rel-entries"'), 'relation : réglages enregistrés après modification, éléments à part');
     const set = await (await http('/settings')).text();
     expect(set.includes('data-fold-sum="conn"') && set.includes('data-fold-sum="lms"') && set.includes('class="prompt-block prompt-fold"'), 'réglages : connexion, mémoire LM Studio et prompts internes repliés');
+    expect(set.includes('data-open-settings-search') && set.includes('id="settings-search"') && set.includes('data-ss-input') && set.includes('data-ss-keywords='),
+        'réglages : bouton loupe et fenêtre de recherche');
 }
 await post('/p', { name: '' }, '/p (nom vide)');
 await post('/p/smoke-test/favorite', { _token: 'mauvais' }, '/p/smoke-test/favorite (jeton faux)');

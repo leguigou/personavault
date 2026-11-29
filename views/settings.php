@@ -33,6 +33,12 @@ $klipyHasKey = $keyPreviews['klipy'] !== '';
     <header class="form-head settings-head">
         <div class="settings-title">
             <h1><?= e(t('nav.settings')) ?></h1>
+            <div class="settings-head-actions">
+            <!-- recherche dans tous les onglets (raccourcis : « / » ou Ctrl+K) -->
+            <button type="button" class="icon-btn settings-search-btn" data-open-settings-search aria-haspopup="dialog"
+                    aria-label="<?= e(t('settings.search.open')) ?>" title="<?= e(t('settings.search.open')) ?>">
+                <svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="m16 16 4 4" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
+            </button>
             <!-- déconnexion (mobile) : icône à droite du titre ; sur ordinateur, elle est dans la barre du haut -->
             <form method="post" action="/logout" class="settings-logout" data-confirm="<?= e(t('logout.confirm')) ?>" data-confirm-title="<?= e(t('logout.title')) ?>" data-confirm-ok="<?= e(t('nav.logout')) ?>">
                 <input type="hidden" name="_token" value="<?= e(csrf_token()) ?>">
@@ -40,6 +46,7 @@ $klipyHasKey = $keyPreviews['klipy'] !== '';
                     <svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l-5-5 5-5M5 12h11" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
                 </button>
             </form>
+            </div>
         </div>
         <p class="form-sub"><?= e(t('settings.subtitle')) ?></p>
     </header>
@@ -801,7 +808,7 @@ $klipyHasKey = $keyPreviews['klipy'] !== '';
         </div>
 
         <div class="row2">
-            <div class="field">
+            <div class="field" data-ss-keywords="<?= e(t('settings.search.kw_theme')) ?>">
                 <span><?= e(t('theme.accent')) ?></span>
                 <div class="sel" data-sel>
                     <button type="button" class="sel-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="<?= e(t('theme.accent')) ?>">
@@ -816,7 +823,7 @@ $klipyHasKey = $keyPreviews['klipy'] !== '';
                 </div>
             </div>
 
-            <div class="field">
+            <div class="field" data-ss-keywords="<?= e(t('settings.search.kw_theme')) ?>">
                 <span><?= e(t('theme.mode')) ?></span>
                 <div class="sel" data-sel>
                     <button type="button" class="sel-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="<?= e(t('theme.mode')) ?>">
@@ -1063,4 +1070,32 @@ $klipyHasKey = $keyPreviews['klipy'] !== '';
             <?= $html ?></template>
     <?php endforeach; ?>
 
+    <!-- recherche dans les réglages : l'index est construit par app.js à partir des libellés de la page -->
+    <div class="modal settings-search" id="settings-search" data-modal hidden>
+        <div class="modal-card ss-card" role="dialog" aria-modal="true" aria-labelledby="ss-title">
+            <h2 id="ss-title" class="sr-only"><?= e(t('settings.search.open')) ?></h2>
+            <div class="ss-field">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="m16 16 4 4" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
+                <input type="search" class="ss-input" data-ss-input autocomplete="off" spellcheck="false" enterkeyhint="go"
+                       role="combobox" aria-expanded="true" aria-controls="ss-results" aria-autocomplete="list"
+                       aria-label="<?= e(t('settings.search.open')) ?>" placeholder="<?= e(t('settings.search.placeholder')) ?>">
+                <button type="button" class="ss-close" data-close-modal aria-label="<?= e(t('common.close')) ?>">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+                </button>
+            </div>
+            <div class="ss-suggest" data-ss-suggest>
+                <p class="ss-suggest-title"><?= e(t('settings.search.suggest')) ?></p>
+                <div class="ss-chips">
+                    <?php foreach ([t('settings.search.s_key'), t('settings.search.s_model'), t('settings.search.s_memory'), t('settings.search.s_theme'), t('settings.search.s_backup'), t('settings.search.s_followup')] as $chip): ?>
+                        <button type="button" class="ss-chip" data-ss-chip><?= e($chip) ?></button>
+                    <?php endforeach; ?>
+                </div>
+            </div>
+            <ul class="ss-results" id="ss-results" role="listbox" data-ss-results aria-label="<?= e(t('settings.search.results')) ?>"></ul>
+            <p class="ss-empty" data-ss-empty hidden><?= e(t('settings.search.empty')) ?></p>
+            <p class="ss-keys only-pointer"><?= t('settings.search.keys_html') ?></p>
+        </div>
+    </div>
+
 </section>
+

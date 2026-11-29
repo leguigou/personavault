@@ -2047,6 +2047,194 @@
         window.addEventListener("hashchange", fromHash);
     }
 
+    /* ------------------------------------------- réglages : recherche
+       Index construit à partir des libellés de la page (champs, interrupteurs, sections, explications « i ») :
+       rien à tenir à jour à part. Un résultat ouvre son onglet, déplie sa section, fait défiler et met le champ en avant. */
+    const ssModal = document.getElementById("settings-search");
+    if (ssModal && tabsNav) {
+        const input = ssModal.querySelector("[data-ss-input]");
+        const list = ssModal.querySelector("[data-ss-results]");
+        const empty = ssModal.querySelector("[data-ss-empty]");
+        const suggest = ssModal.querySelector("[data-ss-suggest]");
+        const norm = (t) => String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[’']/g, " ").replace(/\s+/g, " ").trim();
+        const textOf = (el) => {
+            if (!el) return "";
+            const c = el.cloneNode(true);
+            c.querySelectorAll(".info-btn, .pill, svg, .sr-only, b[data-out]").forEach((x) => x.remove());
+            return c.textContent.replace(/\s+/g, " ").trim();
+        };
+        const infoText = (el) => {
+            const keys = [...(el?.querySelectorAll("[data-info]") || [])].map((b) => b.dataset.info);
+            return keys.map((k) => document.querySelector('template[data-info-body="' + k + '"]')?.content.textContent || "").join(" ");
+        };
+        const tabLabel = (id) => textOf(tabsNav.querySelector('[data-tab="' + id + '"] .tab-long') || tabsNav.querySelector('[data-tab="' + id + '"]'));
+        let index = null;
+        const build = () => {
+            const out = [];
+            const seen = new Set();
+            document.querySelectorAll(".settings-page [data-panel]").forEach((panel) => {
+                const tab = panel.dataset.panel;
+                const add = (labelEl, target, extra = "") => {
+                    const label = textOf(labelEl);
+                    if (!label || label.length > 120 || seen.has(target)) return;
+                    seen.add(target);
+                    const fold = target.closest("details.settings-fold, details.prompt-fold");
+                    const card = target.closest(".settings-card, .backup-card, .card-form");
+                    const sectionEl = fold && fold !== target ? fold.querySelector(".fold-title, .prompt-fold-text strong")
+                        : card?.querySelector(":scope > h3, :scope > .settings-card-title, :scope h3") || null;
+                    const section = sectionEl && !target.contains(sectionEl) ? textOf(sectionEl) : "";
+                    const hint = [...target.querySelectorAll("small, .hint, .fold-sum")].map((x) => x.textContent).join(" ").slice(0, 400)
+                        // choix des listes (« Sombre », « Clair »…) et mots-clés ajoutés à la main (data-ss-keywords)
+                        + " " + [...target.querySelectorAll("select option")].map((o) => o.textContent).join(" ")
+                        + " " + (target.closest("[data-ss-keywords]")?.dataset.ssKeywords || "");
+                    out.push({
+                        label, section, tab, tabName: tabLabel(tab), target,
+                        nLabel: norm(label), nSection: norm(section), nTab: norm(tabLabel(tab)),
+                        nHint: norm(hint + " " + extra + " " + infoText(labelEl.closest(".field, summary, .settings-card-title, h2, h3") || labelEl)),
+                    });
+                };
+                panel.querySelectorAll("details.settings-fold > summary .fold-title").forEach((t) => add(t, t.closest("details")));
+                panel.querySelectorAll("details.prompt-fold > summary strong").forEach((t) => add(t, t.closest("details")));
+                panel.querySelectorAll(".settings-card-title, .settings-card > h3, .backup-card > h3, .settings-sub h2").forEach((t) => add(t, t.closest(".settings-card, .backup-card, .settings-sub") || t));
+                panel.querySelectorAll(".field").forEach((f) => {
+                    const l = f.querySelector(":scope > span, :scope > .field-head > span, :scope > strong, :scope > h3");
+                    if (l) add(l, f);
+                });
+                panel.querySelectorAll("label.check").forEach((c) => add(c.querySelector("span") || c, c));
+                panel.querySelectorAll(".settings-logs-link").forEach((a) => add(a.querySelector("strong"), a, a.querySelector("small")?.textContent || ""));
+            });
+            return out;
+        };
+        const score = (e, words) => {
+            let sc = 0;
+            for (const w of words) {
+                const inLabel = e.nLabel.includes(w);
+                if (!inLabel && !e.nSection.includes(w) && !e.nTab.includes(w) && !e.nHint.includes(w)) return 0;
+                if (inLabel) sc += (" " + e.nLabel).includes(" " + w) ? 6 : 4;
+                else if (e.nSection.includes(w)) sc += 2;
+                else if (e.nTab.includes(w)) sc += 1.5;
+                else sc += 1;
+            }
+            return sc;
+        };
+        // texte avec les mots trouvés surlignés (sans HTML injecté)
+        const marked = (text, words) => {
+            const frag = document.createDocumentFragment();
+            const n = norm(text);
+            if (n.length !== text.length) { frag.append(text); return frag; } // longueurs différentes (ligatures…) : sans surlignage
+            const hits = new Array(text.length).fill(false);
+            words.forEach((w) => { let i = n.indexOf(w); while (w && i >= 0) { for (let k = i; k < i + w.length; k++) hits[k] = true; i = n.indexOf(w, i + 1); } });
+            let i = 0;
+            while (i < text.length) {
+                let j = i;
+                while (j < text.length && hits[j] === hits[i]) j++;
+                if (hits[i]) { const m = document.createElement("mark"); m.textContent = text.slice(i, j); frag.append(m); } else frag.append(text.slice(i, j));
+                i = j;
+            }
+            return frag;
+        };
+        let results = [];
+        let active = -1;
+        const setActive = (k) => {
+            active = k;
+            [...list.children].forEach((li, i) => {
+                li.setAttribute("aria-selected", i === k ? "true" : "false");
+                if (i === k) li.scrollIntoView({ block: "nearest" });
+            });
+            input.setAttribute("aria-activedescendant", k >= 0 ? "ss-opt-" + k : "");
+        };
+        const search = () => {
+            index ??= build();
+            const q = norm(input.value);
+            const words = q.split(" ").filter(Boolean);
+            suggest.hidden = words.length > 0;
+            list.replaceChildren();
+            results = [];
+            if (!words.length) { empty.hidden = true; setActive(-1); return; }
+            results = index.map((e, i) => ({ e, i, s: score(e, words) })).filter((r) => r.s > 0)
+                .sort((a, b) => b.s - a.s || a.i - b.i).slice(0, 30).map((r) => r.e);
+            empty.hidden = results.length > 0;
+            results.forEach((e, k) => {
+                const li = document.createElement("li");
+                li.id = "ss-opt-" + k;
+                li.setAttribute("role", "option");
+                li.className = "ss-item";
+                const strong = document.createElement("strong");
+                strong.append(marked(e.label, words));
+                const small = document.createElement("small");
+                small.textContent = [e.tabName, e.section].filter(Boolean).join(" › ");
+                li.append(strong, small);
+                li.addEventListener("click", () => go(e));
+                li.addEventListener("mousemove", () => { if (active !== k) setActive(k); });
+                list.appendChild(li);
+            });
+            setActive(results.length ? 0 : -1);
+        };
+        const go = (e) => {
+            modalClose(ssModal);
+            if (e.target.matches("a[href]")) { location.href = e.target.href; return; }
+            tabsNav.querySelector('[data-tab="' + e.tab + '"]')?.click();
+            for (let d = e.target.closest("details"); d; d = d.parentElement?.closest("details")) d.open = true;
+            if (e.target.tagName === "DETAILS") e.target.open = true;
+            // champ masqué (interrupteur parent éteint) : on montre ce qui le contient
+            let el = e.target;
+            setTimeout(() => {
+                while (el && el.offsetParent === null && el.parentElement) el = el.parentElement;
+                if (!el) return;
+                const offset = (document.querySelector(".topbar")?.offsetHeight || 0) + (tabsNav.offsetHeight || 0) + 24;
+                window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - offset, behavior: "smooth" });
+                el.classList.remove("ss-flash");
+                void el.offsetWidth;
+                el.classList.add("ss-flash");
+                setTimeout(() => el.classList.remove("ss-flash"), 2200);
+                // le clavier ne s'ouvre pas tout seul sur mobile : on ne donne le focus qu'avec un vrai clavier
+                if (!window.matchMedia("(pointer: coarse)").matches) {
+                    el.querySelector("input:not([type=hidden]), select, textarea, summary, button")?.focus({ preventScroll: true });
+                }
+            }, 80);
+        };
+        const open = () => {
+            modalOpen(ssModal);
+            input.value = "";
+            search();
+            setTimeout(() => input.focus(), 30);
+        };
+        document.querySelectorAll("[data-open-settings-search]").forEach((b) => b.addEventListener("click", open));
+        input.addEventListener("input", search);
+        input.addEventListener("keydown", (e) => {
+            if (e.key === "ArrowDown" && results.length) { e.preventDefault(); setActive((active + 1) % results.length); }
+            else if (e.key === "ArrowUp" && results.length) { e.preventDefault(); setActive((active - 1 + results.length) % results.length); }
+            else if (e.key === "Enter") { e.preventDefault(); if (results[active]) go(results[active]); }
+            else if (e.key === "Escape") { e.preventDefault(); modalClose(ssModal); }
+        });
+        ssModal.querySelectorAll("[data-ss-chip]").forEach((c) => c.addEventListener("click", () => {
+            input.value = c.textContent.trim();
+            search();
+            input.focus();
+        }));
+        // « / » ou Ctrl+K (Cmd+K) : ouvre la recherche, sauf pendant une saisie
+        document.addEventListener("keydown", (e) => {
+            if (!ssModal.hidden) return;
+            const typing = e.target.closest?.("input, textarea, select, [contenteditable]");
+            if ((e.key === "/" && !typing && !e.ctrlKey && !e.metaKey && !e.altKey) || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k")) {
+                e.preventDefault();
+                open();
+            }
+        });
+    }
+
+    /* ------------------------------------------- réglages : point sur l'onglet modifié non enregistré */
+    if (tabsNav) {
+        const paintDirtyTabs = () => {
+            tabsNav.querySelectorAll(".tab").forEach((t) => {
+                const panel = document.querySelector('[data-panel="' + t.dataset.tab + '"]');
+                t.classList.toggle("is-dirty", !!panel?.querySelector("form.is-dirty"));
+            });
+        };
+        document.addEventListener("input", () => setTimeout(paintDirtyTabs, 0));
+        document.addEventListener("change", () => setTimeout(paintDirtyTabs, 0));
+    }
+
     /* ------------------------------------------- curseurs des réglages */
     document.querySelectorAll("input.range[data-out]").forEach((input) => {
         const out = document.querySelector('[data-out="' + input.dataset.out + '"]');
