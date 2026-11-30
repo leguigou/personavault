@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 define('PV_ROOT', dirname(__DIR__));
-define('PV_SCHEMA_VERSION', 33);
+define('PV_SCHEMA_VERSION', 34);
 
 $GLOBALS['pv_config'] = require PV_ROOT . '/config.php';
 // surcharges de test (bin/selftest.php) : base et dossiers temporaires
@@ -344,6 +344,16 @@ function migrate(PDO $pdo): void
             add_column_if_missing($pdo, 'user_memories', 'confirmations', 'INTEGER NOT NULL DEFAULT 1');
             add_column_if_missing($pdo, 'user_memories', 'last_confirmed_at', "TEXT NOT NULL DEFAULT ''");
             add_column_if_missing($pdo, 'user_memories', 'expires_at', "TEXT NOT NULL DEFAULT ''");
+        }
+        if ($version < 34) {
+            $pdo->exec('CREATE TABLE IF NOT EXISTS chat_generations (
+                conversation_id INTEGER PRIMARY KEY REFERENCES conversations(id) ON DELETE CASCADE,
+                token TEXT NOT NULL,
+                user_id INTEGER NOT NULL DEFAULT 0,
+                after_id INTEGER NOT NULL DEFAULT 0,
+                cancelled INTEGER NOT NULL DEFAULT 0,
+                finished INTEGER NOT NULL DEFAULT 0
+            )');
         }
         if ($version < PV_SCHEMA_VERSION) {
             $pdo->exec('PRAGMA user_version = ' . PV_SCHEMA_VERSION);

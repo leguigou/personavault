@@ -304,6 +304,12 @@ http.createServer(async (req, res) => {
                     res.on('close', () => clearTimeout(timer));
                 } else if (mode === 'cut') {
                     return res.end();
+                } else if (mode === 'complete') {
+                    const timer = setTimeout(() => {
+                        delta(' La réponse se termine en arrière-plan.');
+                        res.end('data: [DONE]\n\n');
+                    }, 1800);
+                    res.on('close', () => clearTimeout(timer));
                 } else {
                     const timer = setTimeout(() => res.end('data: [DONE]\n\n'), 10000);
                     res.on('close', () => clearTimeout(timer));

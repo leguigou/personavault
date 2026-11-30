@@ -145,6 +145,8 @@ return [
     'js.chat.connection_lost'     => 'Connection lost during the reply. If it is incomplete, retry from your last message.',
     'js.chat.output_limit'        => 'The reply reached the persona’s length limit.',
     'js.chat.aborted'             => 'Generation stopped.',
+    'js.chat.reply_in_background' => 'The reply is continuing in the background…',
+    'js.chat.stop_failed'         => 'Could not request that the reply stop.',
 
     // LM Studio status and model loading
     'js.lms.down'                 => 'LM Studio is not running',

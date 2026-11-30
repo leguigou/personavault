@@ -513,11 +513,12 @@ if (peer) {
     )).json();
     const currentReply = (d) => d.messages.findLast((m) => m.role === 'assistant');
     const modelControl = 'http://127.0.0.1:' + llmPort + '/test/next-stream';
-    const startRegen = async (mode, replyId, signal) => {
+    const startRegen = async (mode, replyId, signal, turnToken) => {
         await fetch(modelControl, { method: 'POST', body: mode });
-        const r = await postChat('stream', { regen: '1', regen_reply: replyId }, { signal });
+        const r = await postChat('stream', { regen: '1', regen_reply: replyId, ...(turnToken ? { turn_token: turnToken } : {}) }, { signal });
         return r.body.pipeThrough(new TextDecoderStream()).getReader();
     };
+    const stopTurn = async (turnToken) => (await postChat('stop', { turn_token: turnToken }, { origin: peer })).json();
     const readUntil = async (reader, marker) => {
         let seen = '';
         while (!seen.includes(marker)) {
@@ -528,9 +529,9 @@ if (peer) {
         expect(seen.includes(marker), 'le flux contient ' + marker);
         return seen;
     };
-    const waitForStop = async () => {
+    const waitForStop = async (read = () => messages(true)) => {
         for (let i = 0; i < 45; i++) {
-            const d = await messages(true);
+            const d = await read();
             if (!d.generating) return d;
             await new Promise((resolve) => setTimeout(resolve, 150));
         }
@@ -555,23 +556,28 @@ if (peer) {
         'une fin de flux sans marqueur ne valide pas la réponse partielle');
 
     const silentAbort = new AbortController();
-    const silent = await startRegen('silent', old.id, silentAbort.signal);
+    const silentToken = 'a'.repeat(32);
+    const silent = await startRegen('silent', old.id, silentAbort.signal, silentToken);
     await readUntil(silent, '"start"');
     for (let i = 0; i < 50; i++) {
         if (await (await fetch(modelControl)).text() === '') break;
         if (i === 49) throw new Error('Le faux modèle n’a pas reçu la régénération silencieuse.');
         await new Promise((resolve) => setTimeout(resolve, 100));
     }
+    expect((await stopTurn(silentToken)).stopped, 'le bouton Arrêter annule le tour actif');
     silentAbort.abort();
     expect(JSON.stringify(currentReply(await waitForStop())) === JSON.stringify(old), 'un arrêt sans texte préserve la version sélectionnée');
 
     const partialAbort = new AbortController();
-    const partial = await startRegen('partial', old.id, partialAbort.signal);
+    const partialToken = 'b'.repeat(32);
+    const partial = await startRegen('partial', old.id, partialAbort.signal, partialToken);
     await readUntil(partial, '"delta"');
     const rename = await http('/chat/2/rename', {
         method: 'POST', form: { _token: csrf, title: 'Pellicule retrouvée' }, origin: peer,
     });
     expect(rename.headers.get('location') === '/chat/2', 'un autre worker écrit pendant le streaming');
+    expect(!(await stopTurn(silentToken)).stopped && (await stopTurn(partialToken)).stopped,
+        'une ancienne demande d’arrêt ne touche pas une nouvelle génération');
     partialAbort.abort();
     const saved = currentReply(await waitForStop());
     expect(saved.id !== old.id && saved.content === 'Début de la nouvelle réponse.'
@@ -581,6 +587,28 @@ if (peer) {
     expect((await stale.text()).includes('"kind":"regen"'), 'un onglet périmé ne régénère pas une réponse remplacée');
     const retry = await postChat('stream', { regen: '1', regen_reply: saved.id }, { origin: peer });
     expect((await retry.text()).includes('"versions":{"index":4,"total":4}'), 'la génération peut reprendre après un arrêt');
+
+    const fresh = await postChat('new', {});
+    const detachedPath = fresh.headers.get('location');
+    const detachedState = async () => (await http(detachedPath + '/messages?generation=1', { origin: peer })).json();
+    await fetch(modelControl, { method: 'POST', body: 'complete' });
+    const disconnect = new AbortController();
+    const detachedToken = 'c'.repeat(32);
+    const request = await http(detachedPath + '/stream', {
+        method: 'POST', form: { _token: csrf, message: 'Réponse de test en arrière-plan.', turn_token: detachedToken },
+        signal: disconnect.signal,
+    });
+    const reader = request.body.pipeThrough(new TextDecoderStream()).getReader();
+    await readUntil(reader, '"delta"');
+    disconnect.abort();
+    const active = await detachedState();
+    expect(active.generating && active.turn?.token === detachedToken && active.turn.user_id > 0,
+        'un nouvel onglet peut retrouver la génération après la coupure du flux');
+    const finished = await waitForStop(detachedState);
+    expect(currentReply(finished)?.content === 'Début de la nouvelle réponse. La réponse se termine en arrière-plan.'
+        && finished.turn?.token === detachedToken
+        && finished.messages.filter((m) => m.content === 'Réponse de test en arrière-plan.').length === 1,
+        'la réponse complète est disponible au retour sans renvoyer le message');
 }
 {
     const chat = (id, action, form) => http(`/chat/${id}/${action}`, {

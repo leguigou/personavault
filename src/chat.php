@@ -260,6 +260,17 @@ function chat_memory_display_text(string $content, string $personaName = ''): st
     return $personaName === '' ? $content : chat_memory_display_names($content, $personaName);
 }
 
+/** @return array{display_label:string, display_content:string} */
+function chat_memory_bubble_fields(string $content, string $personaName): array
+{
+    $text = chat_memory_display_text($content, $personaName);
+    $label = chat_first_name($personaName);
+    if ($label !== '' && preg_match('/\A\s*' . preg_quote($label, '/') . '(?![\p{L}\p{M}\p{N}_-])/iu', $text)) {
+        $label = '';
+    }
+    return ['display_label' => $label, 'display_content' => $text];
+}
+
 function chat_first_name(string $name): string
 {
     return preg_split('/\s+/u', trim($name), 2)[0] ?? '';

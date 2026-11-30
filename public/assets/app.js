@@ -3786,9 +3786,15 @@
                 line.className = "msg-memory";
                 line.dataset.msgId = m.id;
                 line.innerHTML =
-                    '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5a4 4 0 0 0-4 4 3 3 0 0 0 0 6 3.5 3.5 0 0 0 4 4V5Zm0 0a4 4 0 0 1 4 4 3 3 0 0 1 0 6 3.5 3.5 0 0 1-4 4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg><span><strong></strong></span>';
-                line.querySelector("strong").textContent = chat.dataset.memoryPersona;
-                line.querySelector("span").append(" · ", m.display_content ?? m.content);
+                    '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5a4 4 0 0 0-4 4 3 3 0 0 0 0 6 3.5 3.5 0 0 0 4 4V5Zm0 0a4 4 0 0 1 4 4 3 3 0 0 1 0 6 3.5 3.5 0 0 1-4 4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg><span></span>';
+                const text = line.querySelector("span");
+                const label = m.display_label ?? chat.dataset.memoryPersona;
+                if (label) {
+                    const name = document.createElement("strong");
+                    name.textContent = label;
+                    text.append(name, " · ");
+                }
+                text.append(m.display_content ?? m.content);
                 return line;
             }
             if (m.role === "web") {
@@ -5905,12 +5911,28 @@
         const stopBtn = form.querySelector("[data-chat-stop]");
         const queueStatus = chat.querySelector("[data-chat-queue]");
         let controller = null;
+        let activeTurn = "";
 
         const setStreaming = (on) => {
             stopBtn.hidden = !on;
+            stopBtn.disabled = !activeTurn;
         };
 
-        stopBtn.addEventListener("click", () => controller?.abort());
+        stopBtn.addEventListener("click", async () => {
+            const turn = activeTurn;
+            if (!turn) return;
+            const currentController = controller;
+            stopBtn.disabled = true;
+            try {
+                const body = new URLSearchParams({ _token: token, turn_token: turn });
+                const result = await fetchChatJson(endpoint.replace(/\/send$/, "/stop"), { method: "POST", body }, 5000);
+                if (activeTurn === turn && result?.stopped) currentController?.abort();
+            } catch {
+                if (activeTurn === turn) toast(tr("chat.stop_failed"), true);
+            } finally {
+                if (activeTurn === turn && !currentController?.signal.aborted) stopBtn.disabled = false;
+            }
+        });
 
         /* --- photo jointe (uniquement si le modèle voit les images) --- */
         const attachBtn = form.querySelector("[data-attach]");
@@ -6099,6 +6121,65 @@
             processChatQueue();
         };
 
+        const generationUrl = endpoint.replace(/\/send$/, "/messages") + "?generation=1";
+        const readGeneration = () => fetchChatJson(generationUrl, { cache: "no-store" }, 3500).catch(() => null);
+        const waitForGeneration = async (state) => {
+            const deadline = Date.now() + 8 * 60000;
+            while (state?.generating && Date.now() < deadline) {
+                await new Promise((resolve) => setTimeout(resolve, 1200));
+                const next = await readGeneration();
+                if (next?.ok) state = next;
+            }
+            return state?.ok && !state.generating ? state : null;
+        };
+
+        const resumeThread = async () => {
+            if (busy || opening || document.hidden || chat.dataset.targetMessage) return;
+            let state = await readGeneration();
+            if (busy || opening || document.hidden || !state?.ok || !state.turn) return;
+            const watching = state.generating && !state.turn.finished;
+            if (watching) {
+                busy = true;
+                activeTurn = state.turn.token;
+                setStreaming(true);
+                loadingLabel(tr("chat.reply_in_background"));
+                state = await waitForGeneration(state);
+                activeTurn = "";
+                busy = false;
+                setStreaming(false);
+                loadingLabel("");
+            }
+            if (state?.messages && state.turn?.user_id) {
+                const { user_id: userId, after_id: afterId } = state.turn;
+                const existing = new Map([...scroll.querySelectorAll("[data-msg-id]")].map((el) => [Number(el.dataset.msgId), el]));
+                const rows = state.messages.filter((m) => m.id >= userId);
+                const reply = rows.find((m) => m.id > afterId && m.role === "assistant" && !m.reaction_reply);
+                if (reply && !existing.has(reply.id) && afterId > userId) {
+                    for (const [id, el] of existing) {
+                        if (id > userId && id <= afterId && el.matches(".msg-bot:not([data-reaction-reply]), .msg-web")) el.remove();
+                    }
+                }
+                for (const message of rows) {
+                    if (existing.has(message.id)) {
+                        if (reply && message.id === userId && message.reaction) paintUserReaction(message);
+                        continue;
+                    }
+                    clearIntro();
+                    const fresh = renderMsg(message);
+                    if (message.versions) {
+                        fresh.dataset.ver = String(message.versions.index);
+                        fresh.dataset.vers = String(message.versions.total);
+                    }
+                    const next = [...scroll.querySelectorAll("[data-msg-id]")].find((el) => Number(el.dataset.msgId) > message.id);
+                    scroll.insertBefore(fresh, next || scroll.querySelector(".is-unsent"));
+                }
+                if (reply && !existing.has(reply.id) && !rows.find((m) => m.id === userId)?.godmode) maintenancePending = true;
+                paintVersions();
+                scrollBottom(false);
+            }
+            if (watching || maintenancePending) processChatQueue();
+        };
+
         const send = async (overrideText = null, mode = "auto", echo = true, regen = false, regenMid = null, regenReply = null, attachment = null, quote = null, godmode = false) => {
             const text = regen ? "" : (overrideText ?? input.value.trim());
             if (!regen && text === "" && !attachment) return;
@@ -6188,6 +6269,11 @@
             let splitTimer = null;
             let userId = 0;
             let afterId = 0;
+            const turnToken = Array.from(crypto.getRandomValues(new Uint8Array(16)), (n) => n.toString(16).padStart(2, "0")).join("");
+            let accepted = false;
+            let attempted = false;
+            let generationChecked = false;
+            let cancelledOnServer = false;
             let webLine = null;
             // rythme d'écriture : mesuré sur la première bulle (mots par seconde), puis appliqué
             // aux bulles suivantes, qui s'écrivent mot à mot au lieu d'apparaître d'un bloc
@@ -6229,20 +6315,36 @@
 
             // Après une coupure, retrouver la réponse de ce tour par ses identifiants.
             const recoverReply = async () => {
-                const url = endpoint.replace(/\/send$/, "/messages") + "?limit=10&generation=1";
-                const deadline = Date.now() + 20000;
-                while (Date.now() < deadline) {
-                    const d = await fetchChatJson(url, {}, 2500).catch(() => null);
-                    if (d?.ok && !d.generating) {
-                        for (const msg of d.messages) {
-                            if (msg.id === userId && msg.reaction) paintUserReaction(msg);
-                            if (msg.id <= userId) continue;
-                            if (msg.role === "user") break;
-                            if (msg.role === "assistant" && !msg.reaction_reply && msg.id > afterId) return msg;
-                        }
-                        return null;
+                const state = await readGeneration();
+                if (state?.turn?.token === turnToken) {
+                    accepted = true;
+                    if (state.generating && !controller?.signal.aborted) {
+                        activeTurn = turnToken;
+                        setStreaming(true);
+                        loadingLabel(tr("chat.reply_in_background"));
                     }
-                    await new Promise((resolve) => setTimeout(resolve, 400));
+                }
+                if (!accepted && !userId) return null;
+                const d = await waitForGeneration(state);
+                if (!d) return null;
+                generationChecked = true;
+                if (d.turn?.token === turnToken) {
+                    cancelledOnServer = Boolean(d.turn.cancelled);
+                    userId = Number(d.turn.user_id) || userId;
+                    afterId = Number(d.turn.after_id) || afterId;
+                    const savedUser = d.messages.find((m) => m.id === userId);
+                    if (savedUser && userEl?.isConnected && !userEl.dataset.msgId) {
+                        const fresh = renderMsg(savedUser);
+                        userEl.replaceWith(fresh);
+                        userEl = fresh;
+                    }
+                }
+                if (!userId) return null;
+                for (const msg of d.messages) {
+                    if (msg.id === userId && msg.reaction) paintUserReaction(msg);
+                    if (msg.id <= userId) continue;
+                    if (msg.role === "user") break;
+                    if (msg.role === "assistant" && !msg.reaction_reply && msg.id > afterId) return msg;
                 }
                 return null;
             };
@@ -6380,6 +6482,7 @@
                 if (navigator.onLine === false) throw new TypeError("offline");
                 const fd = new FormData();
                 fd.append("_token", token);
+                fd.append("turn_token", turnToken);
                 fd.append("message", text);
                 if (godmode) fd.append("godmode", "1");
                 if (quote) {
@@ -6402,6 +6505,7 @@
                     headers: { "Accept": "text/event-stream", "X-Requested-With": "XMLHttpRequest" },
                     signal: controller.signal,
                 };
+                attempted = true;
                 let res = await fetch(streamUrl, request);
                 // Un autre onglet peut encore avoir le verrou de cette discussion.
                 for (let attempt = 0; res.status === 409 && attempt < 8; attempt++) {
@@ -6461,6 +6565,10 @@
                                 if (!firstDeltaAt) firstDeltaAt = performance.now();
                                 streamed += evt.delta;
                                 paintStream();
+                            } else if (evt.accepted) {
+                                accepted = true;
+                                activeTurn = turnToken;
+                                setStreaming(true);
                             } else if (evt.phase === "loading") {
                                 if (!live) loadingLabel(tr("lms.loading"));
                             } else if (evt.phase === "memory") {
@@ -6562,24 +6670,33 @@
                 liveMsg.remove();
                 clearInterval(probe);
                 stopLiveTimers();
-                const reply = userId || afterId ? await recoverReply() : null;
-                if (reply) settleLive(reply);
+                const reply = attempted ? await recoverReply() : null;
+                const stopped = controller?.signal.aborted || cancelledOnServer;
+                if (reply) {
+                    settleLive(reply);
+                    if (stopped) notice(tr("chat.aborted"));
+                    else if (!godmode) maintenancePending = true;
+                    scrollBottom();
+                    return;
+                }
                 // coupure réseau avant que le serveur ait reçu le message : la bulle reste, « Réessayer »
                 // (pas pour une photo, qu'on ne peut pas garder : elle revient dans la saisie comme avant)
-                const unsent = !userId && !reply && err instanceof TypeError && !regen && echo && userEl?.isConnected && !attachment;
+                const unsent = !userId && !accepted && err instanceof TypeError && !regen && echo && userEl?.isConnected && !attachment;
                 if (unsent) {
                     markUnsent(userEl, { text, quote, godmode });
                     notice(tr("chat.unsent_notice"));
                     scrollBottom();
                     return;
                 }
-                if (!userId) restoreDraft();
-                if (err.name === "AbortError") notice(tr("chat.aborted"));
-                else if (err instanceof TypeError || reply) notice(tr("chat.connection_lost"));
+                if (!userId && (!accepted || generationChecked || stopped)) restoreDraft();
+                if (stopped) notice(tr("chat.aborted"));
+                else if (accepted && !generationChecked) notice(tr("chat.reply_in_background"));
+                else if (err instanceof TypeError || accepted) notice(tr("chat.connection_lost"));
                 else notice(tr("common.error", { message: err.message }));
                 scrollBottom();
             } finally {
                 controller = null;
+                activeTurn = "";
                 clearInterval(probe);
                 loadingLabel("");
                 loadStatus();
@@ -6653,6 +6770,11 @@
         });
         syncSend();
 
+        resumeThread();
+        window.addEventListener("pageshow", (event) => { if (event.persisted) resumeThread(); });
+        window.addEventListener("online", resumeThread);
+        document.addEventListener("visibilitychange", () => { if (!document.hidden) resumeThread(); });
+
         if (opening) {
             const loadOpening = async () => {
                 const questions = scroll.querySelector("[data-opening-questions]");
@@ -6696,6 +6818,7 @@
                     }
                     opening = false;
                     syncSend();
+                    resumeThread();
                     processChatQueue();
                 }
             };

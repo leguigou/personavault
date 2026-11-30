@@ -12,7 +12,7 @@ declare(strict_types=1);
  * $in      : text, regen, godmode, image (entrée de $_FILES ou null), reply_to / reply_bubble / reply_version,
  *            regen_mid, regen_reply, fallback (bool), finish_request (bool : la page seulement).
  * $sse     : reçoit chaque événement (start, phase, delta, web, memory, done, error).
- * $ping    : vrai si le client est parti (le tour s'arrête).
+ * $ping    : vrai si l'arrêt de ce tour a été demandé.
  * $chatLock: verrou d'écriture déjà pris par l'appelant ; libéré au plus tard en sortie.
  */
 function chat_turn(int $cid, array $conv, array $persona, array $personaPrompts, array $in, callable $sse, callable $ping, $chatLock): void
@@ -244,19 +244,7 @@ function chat_turn(int $cid, array $conv, array $persona, array $personaPrompts,
             : "\nLe média demandé est indisponible. L’application affichera la raison. Réponds brièvement en personnage.";
     }
 
-    // bouton « Arrêter » : le client coupe la connexion. connection_aborted() ne le voit
-    // qu'après une écriture : on envoie un commentaire SSE (ignoré par le client) toutes
-    // les 2 s, y compris pendant que le modèle « réfléchit » sans rien émettre.
-    $lastPing    = microtime(true);
-    $shouldAbort = static function () use (&$lastPing, $ping): bool {
-        if (microtime(true) - $lastPing >= 2.0) {
-            $lastPing = microtime(true);
-            return $ping();
-        }
-        return connection_aborted() !== 0;
-    };
-
-    $runStream = static function () use ($built, $conv, $sse, &$sentAny, $mode, $shouldAbort, $canReact, $mediaRequest, $godmode): array {
+    $runStream = static function () use ($built, $conv, $sse, &$sentAny, $mode, $ping, $canReact, $mediaRequest, $godmode): array {
         $context = new ChatContextOutput();
         $filtered = $godmode ? null : new ChatReactionStream($canReact);
         $emit = static function (string $delta) use ($sse, &$sentAny): void {
@@ -275,7 +263,7 @@ function chat_turn(int $cid, array $conv, array $persona, array $personaPrompts,
             $conv,
             static fn (string $delta) => $sendVisible($context->push($delta)),
             $mode,
-            $shouldAbort
+            $ping
         );
         $sendVisible($context->finish());
         $emit($filtered?->finish() ?? '');
