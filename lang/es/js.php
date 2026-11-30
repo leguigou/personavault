@@ -145,6 +145,8 @@ return [
     'js.chat.connection_lost'     => 'Se perdió la conexión durante la respuesta. Si quedó incompleta, reintenta desde tu último mensaje.',
     'js.chat.output_limit'        => 'La respuesta alcanzó el límite de longitud del personaje.',
     'js.chat.aborted'             => 'Generación interrumpida.',
+    'js.chat.reply_in_background' => 'La respuesta sigue en segundo plano…',
+    'js.chat.stop_failed'         => 'No se pudo solicitar la interrupción de la respuesta.',
 
     // estado de LM Studio y carga del modelo
     'js.lms.down'                 => 'LM Studio no está abierto',

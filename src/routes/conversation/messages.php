@@ -11,7 +11,7 @@ function chat_message_json(array $message, string $personaName): array
     $display = chat_message_display_fields($message);
     if ($message['role'] === 'memory') {
         $display['content'] = chat_memory_display_text($display['content']);
-        $display['display_content'] = chat_memory_display_text($display['content'], $personaName);
+        $display += chat_memory_bubble_fields($display['content'], $personaName);
     }
     return $display + [
         'id' => (int) $message['id'],
@@ -373,11 +373,18 @@ if ($action === 'messages' && $method === 'GET') {
     $before = max(0, (int) ($_GET['before'] ?? 0));
     $limit  = min(100, max(10, (int) ($_GET['limit'] ?? 50)));
     $afterGeneration = isset($_GET['generation']);
+    $generation = [];
     if ($afterGeneration) {
         header('Cache-Control: no-store');
         $chatLock = chat_try_lock($cid);
+        $stmt = db()->prepare('SELECT token, user_id, after_id, cancelled, finished
+            FROM chat_generations WHERE conversation_id = ?');
+        $stmt->execute([$cid]);
+        $turn = $stmt->fetch() ?: null;
+        $stmt->closeCursor();
+        $generation = ['turn' => $turn];
         if ($chatLock === false) {
-            echo json_encode(['ok' => true, 'generating' => true]);
+            echo json_encode(['ok' => true, 'generating' => true] + $generation);
             exit;
         }
     }
@@ -392,7 +399,7 @@ if ($action === 'messages' && $method === 'GET') {
         'messages' => array_map(static fn (array $m): array => chat_message_json($m, (string) $persona['name'])
             + ($afterGeneration ? ['versions' => reply_versions_info($cid, $m)] : []), $rows),
         'left'     => $left,
-    ], JSON_UNESCAPED_UNICODE);
+    ] + $generation, JSON_UNESCAPED_UNICODE);
     exit;
 }
 

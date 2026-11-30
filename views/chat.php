@@ -231,9 +231,10 @@ $questions = chat_opening_questions($conv, $messages, $totalMsgs);
             <?php foreach ($messages as $m): ?>
                 <?php $role = (string) $m['role']; ?>
                 <?php if ($role === 'memory'): ?>
+                    <?php $memoryBubble = chat_memory_bubble_fields((string) $m['content'], (string) $persona['name']); ?>
                     <div class="msg-memory" data-msg-id="<?= (int) $m['id'] ?>">
                         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5a4 4 0 0 0-4 4 3 3 0 0 0 0 6 3.5 3.5 0 0 0 4 4V5Zm0 0a4 4 0 0 1 4 4 3 3 0 0 1 0 6 3.5 3.5 0 0 1-4 4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
-                        <span><strong><?= e(chat_first_name((string) $persona['name'])) ?></strong> · <?= e(chat_memory_display_text((string) $m['content'], (string) $persona['name'])) ?></span>
+                        <span><?php if ($memoryBubble['display_label'] !== ''): ?><strong><?= e($memoryBubble['display_label']) ?></strong> · <?php endif; ?><?= e($memoryBubble['display_content']) ?></span>
                     </div>
                 <?php elseif ($role === 'web'): ?>
                     <div class="msg-web" data-msg-id="<?= (int) $m['id'] ?>">

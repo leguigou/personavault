@@ -769,8 +769,8 @@ function facts_remember(int $cid, array $conv, array $persona, bool $force = fal
     $personaName = (string) $persona['name'];
     $trace = static function (string $label) use ($cid, $personaName): array {
         db()->prepare('INSERT INTO messages (conversation_id, role, content) VALUES (?, "memory", ?)')->execute([$cid, $label]);
-        return ['id' => (int) db()->lastInsertId(), 'role' => 'memory', 'content' => $label,
-            'display_content' => chat_memory_display_text($label, $personaName)];
+        return ['id' => (int) db()->lastInsertId(), 'role' => 'memory', 'content' => $label]
+            + chat_memory_bubble_fields($label, $personaName);
     };
     $failed = static fn (string $reason): array => $trace(t('labels.chat.memory_failed', ['reason' => $reason]));
     // demande explicite impossible : on le dit une seule fois, puis la demande est considérée comme lue

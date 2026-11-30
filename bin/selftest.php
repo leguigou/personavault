@@ -1122,6 +1122,12 @@ try {
     $check(chat_memory_display_text($notice, 'Célia Morel')
         === 'Célia a fait une promesse à Guillaume. Le personnage de son roman vit à Lyon.'
         && chat_memory_display_text($notice) === $notice, 'mémoire : prénoms affichés, texte enregistré préservé');
+    $check(chat_memory_bubble_fields('Le personnage a fait une promesse.', 'Jade Morel')
+        === ['display_label' => '', 'display_content' => 'Jade a fait une promesse.']
+        && chat_memory_bubble_fields('Jade a fait une promesse.', 'Jade Morel')['display_label'] === ''
+        && chat_memory_bubble_fields('Guillaume aime le fado.', 'Jade Morel')['display_label'] === 'Jade'
+        && chat_memory_bubble_fields('Jadeline aime le fado.', 'Jade Morel')['display_label'] === 'Jade',
+        'mémoire : le prénom ouvre la phrase ou la signe une seule fois');
     set_setting('chat_user_first_name', '');
     set_setting('chat_user_profile_enabled', '1');
     set_setting('chat_user_profile', "Je m’appelle Anne-Marie Martin.\nJ’aime lire.");
