@@ -90,10 +90,10 @@ return [
     'js.chat.nothing_to_compress' => 'Nada que resumir',
     'js.chat.compress_failed'     => 'No se pudo comprimir',
     'js.chat.memory_updated'      => [
-        'one'   => 'Memoria actualizada: {n} mensaje resumido.',
-        'other' => 'Memoria actualizada: {n} mensajes resumidos.',
+        'one'   => '{name} ha resumido {n} mensaje.',
+        'other' => '{name} ha resumido {n} mensajes.',
     ],
-    'js.chat.memory_phase'        => 'Actualizando la memoria…',
+    'js.chat.memory_phase'        => '{name} está resumiendo la conversación…',
     'js.chat.web_search_phase'    => 'Buscando en la web…',
     'js.chat.fb_not_loaded'       => 'El modelo no está cargado',
     'js.chat.fb_no_reply'         => 'LM Studio no ha respondido',

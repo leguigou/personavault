@@ -81,7 +81,7 @@ function facts_list(?int $personaId = null, string $q = '', int $limit = 200): a
 }
 
 /** Souvenirs durables partagés par TOUTES les conversations d'un persona (+ les globaux). */
-function chat_persona_memories(int $personaId, int $limit = 20): array
+function chat_persona_memories(int $personaId, string $personaName, int $limit = 20): array
 {
     $stmt = db()->prepare(
         'SELECT id, category, content, confidence, persona_id, subject
@@ -90,7 +90,9 @@ function chat_persona_memories(int $personaId, int $limit = 20): array
          ORDER BY updated_at DESC LIMIT ' . max(1, $limit)
     );
     $stmt->execute([$personaId]);
-    return $stmt->fetchAll();
+    return array_map(static fn (array $row): array => $row + [
+        'display_content' => chat_memory_display_names((string) $row['content'], $personaName),
+    ], $stmt->fetchAll());
 }
 
 function facts_add(
@@ -424,6 +426,11 @@ function facts_extract(int $cid, int $personaId, array $messages, int $cursor, b
     }
 
     $system = engine_prompt('facts');
+    $userName = chat_user_first_name();
+    if ($userName !== '') {
+        $system .= "\nLe prénom de l'utilisateur est « {$userName} ». Utilise ce prénom pour le désigner dans le texte des souvenirs. "
+            . "Ce repère ne constitue pas un souvenir ni une preuve.";
+    }
     if ($explicit) {
         $system .= " L'UTILISATEUR DEMANDE EXPLICITEMENT DE MÉMORISER quelque chose (souviens-toi, retiens, "
             . "note…) : tu DOIS enregistrer ce fait, même s'il ne parle pas de lui, même s'il paraît anodin. "
@@ -759,14 +766,16 @@ function facts_remember(int $cid, array $conv, array $persona, bool $force = fal
         }
     }
 
-    $trace = static function (string $label) use ($cid): array {
+    $personaName = (string) $persona['name'];
+    $trace = static function (string $label) use ($cid, $personaName): array {
         db()->prepare('INSERT INTO messages (conversation_id, role, content) VALUES (?, "memory", ?)')->execute([$cid, $label]);
-        return ['id' => (int) db()->lastInsertId(), 'role' => 'memory', 'content' => $label];
+        return ['id' => (int) db()->lastInsertId(), 'role' => 'memory', 'content' => $label,
+            'display_content' => chat_memory_display_text($label, $personaName)];
     };
     $failed = static fn (string $reason): array => $trace(t('labels.chat.memory_failed', ['reason' => $reason]));
     // demande explicite impossible : on le dit une seule fois, puis la demande est considérée comme lue
-    $refuse = static function (string $why) use ($explicit, $recent, $cid, $pid, $failed): array {
-        $out = ['ok' => true, 'added' => [], 'skipped' => $why, 'memories' => chat_persona_memories($pid)];
+    $refuse = static function (string $why) use ($explicit, $recent, $cid, $pid, $personaName, $failed): array {
+        $out = ['ok' => true, 'added' => [], 'skipped' => $why, 'memories' => chat_persona_memories($pid, $personaName)];
         if ($explicit) {
             $out['memory_msg'] = $failed($why);
             db()->prepare('UPDATE conversations SET facts_cursor = ? WHERE id = ?')->execute([(int) end($recent)['id'], $cid]);
@@ -792,7 +801,7 @@ function facts_remember(int $cid, array $conv, array $persona, bool $force = fal
         }
         throw $e;
     }
-    $res['memories'] = chat_persona_memories($pid);
+    $res['memories'] = chat_persona_memories($pid, $personaName);
 
     $added = $res['added'] ?? [];
     if ($added) {

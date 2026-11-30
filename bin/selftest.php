@@ -1117,6 +1117,17 @@ try {
         && chat_memory_display_text('Memoria actualizada: Le gusta el fado') === 'Le gusta el fado'
         && chat_memory_display_text('Mémoire inchangée : demande ignorée') === 'Mémoire inchangée : demande ignorée',
         'mémoire : les anciens préfixes de succès sont masqués dans le chat');
+    set_setting('chat_user_first_name', 'Guillaume');
+    $notice = 'Le personnage a fait une promesse à l’utilisateur. Le personnage de son roman vit à Lyon.';
+    $check(chat_memory_display_text($notice, 'Célia Morel')
+        === 'Célia a fait une promesse à Guillaume. Le personnage de son roman vit à Lyon.'
+        && chat_memory_display_text($notice) === $notice, 'mémoire : prénoms affichés, texte enregistré préservé');
+    set_setting('chat_user_first_name', '');
+    set_setting('chat_user_profile_enabled', '1');
+    set_setting('chat_user_profile', "Je m’appelle Anne-Marie Martin.\nJ’aime lire.");
+    $check(chat_user_first_name() === 'Anne-Marie', 'mémoire : prénom explicite repris de la présentation');
+    set_setting('chat_user_profile_enabled', '0');
+    set_setting('chat_user_profile', '');
 
     // mots vides : une phrase faite uniquement d'indices de rappel ne cherche rien
     $ins->execute([$cid2, 'user', 'I remember we talked about it yesterday']);

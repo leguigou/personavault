@@ -365,6 +365,9 @@ if ($path === '/settings/chat' && $method === 'POST') {
     }
 
     $previousModel = chat_llm_config_raw()['model'];
+    if (isset($_POST['chat_user_first_name']) && is_string($_POST['chat_user_first_name'])) {
+        set_setting('chat_user_first_name', chat_valid_user_first_name($_POST['chat_user_first_name']));
+    }
     if (isset($_POST['chat_user_profile']) && is_string($_POST['chat_user_profile'])) {
         $profile = mb_substr(trim($_POST['chat_user_profile']), 0, CHAT_USER_PROFILE_MAX);
         db_tx(static function () use ($profile): void {

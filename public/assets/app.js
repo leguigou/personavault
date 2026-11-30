@@ -3786,8 +3786,9 @@
                 line.className = "msg-memory";
                 line.dataset.msgId = m.id;
                 line.innerHTML =
-                    '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5a4 4 0 0 0-4 4 3 3 0 0 0 0 6 3.5 3.5 0 0 0 4 4V5Zm0 0a4 4 0 0 1 4 4 3 3 0 0 1 0 6 3.5 3.5 0 0 1-4 4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg><span></span>';
-                line.querySelector("span").textContent = m.content;
+                    '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5a4 4 0 0 0-4 4 3 3 0 0 0 0 6 3.5 3.5 0 0 0 4 4V5Zm0 0a4 4 0 0 1 4 4 3 3 0 0 1 0 6 3.5 3.5 0 0 1-4 4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg><span><strong></strong></span>';
+                line.querySelector("strong").textContent = chat.dataset.memoryPersona;
+                line.querySelector("span").append(" · ", m.display_content ?? m.content);
                 return line;
             }
             if (m.role === "web") {
@@ -4556,7 +4557,7 @@
                 li.dataset.fid = f.id;
                 const s = document.createElement("span");
                 s.className = "fact-txt";
-                s.textContent = f.subject === "story" ? tr("facts.story") + " · " + f.content : f.content;
+                s.textContent = (f.subject === "story" ? tr("facts.story") + " · " : "") + (f.display_content ?? f.content);
                 const b = document.createElement("button");
                 b.type = "button";
                 b.className = "fact-del";
@@ -4760,11 +4761,7 @@
                 const data = await res.json();
                 if (data && Array.isArray(data.memories)) renderFacts(data.memories);
                 if (data && data.memory_msg) {
-                    scroll.appendChild(renderMsg({
-                        id: data.memory_msg.id,
-                        role: "memory",
-                        content: data.memory_msg.content,
-                    }));
+                    scroll.appendChild(renderMsg(data.memory_msg));
                     scrollBottom();
                 } else if (data.ok && Array.isArray(data.added) && data.added.length) {
                     notice(tr("facts.added_one", { fact: data.added[0] }));
@@ -6014,7 +6011,7 @@
                     maintenancePending = false;
                     const data = await compressMemory();
                     if (data?.compressed > 0) {
-                        notice(tr("chat.memory_updated", data.compressed));
+                        notice(tr("chat.memory_updated", { n: data.compressed, name: chat.dataset.memoryPersona }));
                         scrollBottom();
                     }
                     await scheduleFacts();
@@ -6467,7 +6464,7 @@
                             } else if (evt.phase === "loading") {
                                 if (!live) loadingLabel(tr("lms.loading"));
                             } else if (evt.phase === "memory") {
-                                if (!live) loadingLabel(tr("chat.memory_phase"));
+                                if (!live) loadingLabel(tr("chat.memory_phase", { name: chat.dataset.memoryPersona }));
                             } else if (evt.memory) {
                                 updateRing(evt.memory.stats);
                                 updateMemPanel(evt.memory.stats, evt.memory.summary);

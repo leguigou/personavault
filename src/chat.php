@@ -254,9 +254,69 @@ function fetch_messages(int $conversationId, int $limit = 0, int $beforeId = 0, 
 }
 
 /** Les anciennes bulles de succès ont été enregistrées avec un préfixe traduit. */
-function chat_memory_display_text(string $content): string
+function chat_memory_display_text(string $content, string $personaName = ''): string
 {
-    return preg_replace('/\A(?:Mémoire mise à jour|Memory updated|Memoria actualizada)\h*:\h*/u', '', $content) ?? $content;
+    $content = preg_replace('/\A(?:Mémoire mise à jour|Memory updated|Memoria actualizada)\h*:\h*/u', '', $content) ?? $content;
+    return $personaName === '' ? $content : chat_memory_display_names($content, $personaName);
+}
+
+function chat_first_name(string $name): string
+{
+    return preg_split('/\s+/u', trim($name), 2)[0] ?? '';
+}
+
+function chat_valid_user_first_name(string $name): string
+{
+    $name = trim($name);
+    return preg_match("/\A[\p{L}\p{M}]+(?:[ '\x{2019}-][\p{L}\p{M}]+)*\z/u", $name) === 1
+        && mb_strlen($name) <= 60 ? $name : '';
+}
+
+function chat_user_first_name(): string
+{
+    $name = chat_valid_user_first_name(setting('chat_user_first_name', ''));
+    if ($name !== '' || setting('chat_user_profile_enabled', '0') !== '1') {
+        return $name;
+    }
+    $profile = setting('chat_user_profile', '');
+    if (preg_match("/^\h*(?:prénom|first name|nombre)\h*:\h*([^\r\n]+)$/imu", $profile, $match)) {
+        return chat_valid_user_first_name($match[1]);
+    }
+    if (preg_match("/\bje m['’]appelle\h+([\p{L}\p{M}]+(?:[-'’][\p{L}\p{M}]+)*)/iu", $profile, $match)) {
+        return chat_valid_user_first_name($match[1]);
+    }
+    return '';
+}
+
+/** Présentation des souvenirs générés, indépendamment du texte enregistré. */
+function chat_memory_display_names(string $content, string $personaName): string
+{
+    $user = chat_user_first_name();
+    $persona = chat_first_name($personaName);
+    $actors = [
+        ['name' => $persona, 'label' => "(?:le (?:personnage|persona)(?!\h+(?:de\b|du\b|des\b|d['’]))|the (?:character|persona)|el personaje|la persona)"],
+        ['name' => $user, 'label' => "(?:l['’]utilisat(?:eur|rice)|the user|(?:el usuario|la usuaria))"],
+    ];
+    foreach ($actors as ['name' => $name, 'label' => $label]) {
+        if ($name === '') {
+            continue;
+        }
+        $pattern = "~\b(?:(du|au|de(?: la)?|à(?: la)?)\h+)?({$label})\b~iu";
+        $content = preg_replace_callback($pattern, static function (array $match) use ($name): string {
+            return match (mb_strtolower($match[1])) {
+                'du', 'de', 'de la' => (preg_match('/\A[aeiouyàâäéèêëîïôöùûü]/iu', $name) ? 'd’' : 'de ') . $name,
+                'au', 'à', 'à la' => 'à ' . $name,
+                default => $name,
+            };
+        }, $content) ?? $content;
+    }
+    // Les formes contractées n'incluent pas l'article « le ».
+    if ($persona !== '') {
+        $content = preg_replace_callback('/\b(du|au)\h+(?:personnage|persona)\b/iu', static fn (array $m): string =>
+            (mb_strtolower($m[1]) === 'au' ? 'à ' : (preg_match('/\A[aeiouyàâäéèêëîïôöùûü]/iu', $persona) ? 'd’' : 'de ')) . $persona,
+            $content) ?? $content;
+    }
+    return $content;
 }
 
 function chat_history_text(array $message): string
@@ -764,6 +824,10 @@ function chat_compress_payload(array $toSummarize, array $conv): array
     }
 
     $system = engine_prompt('memory');
+    $userName = chat_user_first_name();
+    if ($userName !== '') {
+        $system .= " Le prénom de l'utilisateur est « {$userName} ». Utilise-le quand tu parles de lui dans le résumé.";
+    }
     if (str_contains($transcript, 'Réaction de l’utilisateur : ')) {
         $system .= ' Une réaction affectueuse peut signaler un moment partagé à conserver si le texte le justifie. '
             . 'Ne déduis aucun fait ni type de relation à partir d’une réaction seule.';
@@ -1478,6 +1542,10 @@ function chat_character_rules(array $persona, array $conv): string
 function chat_system_prompt(array $persona, array $personaPrompts, array $conv, array $facts = [], string $addressOverride = '', bool $includeCharacterRules = true): string
 {
     $parts = chat_persona_identity($persona, $personaPrompts, (string) ($conv['directive'] ?? ''));
+    $userName = chat_user_first_name();
+    if ($userName !== '') {
+        $parts[] = "Ton interlocuteur s'appelle {$userName}.";
+    }
 
     if (setting('chat_user_profile_enabled', '0') === '1') {
         $profile = trim(setting('chat_user_profile', ''));

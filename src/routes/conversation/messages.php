@@ -6,11 +6,12 @@ declare(strict_types=1);
  * Inclus par src/routes/conversation.php ($cid, $action, $conv, $persona, $personaPrompts).
  */
 
-function chat_message_json(array $message): array
+function chat_message_json(array $message, string $personaName): array
 {
     $display = chat_message_display_fields($message);
     if ($message['role'] === 'memory') {
         $display['content'] = chat_memory_display_text($display['content']);
+        $display['display_content'] = chat_memory_display_text($display['content'], $personaName);
     }
     return $display + [
         'id' => (int) $message['id'],
@@ -102,7 +103,7 @@ if ($action === 'message-window' && $method === 'GET') {
     $stmt = db()->prepare("SELECT * FROM messages WHERE conversation_id = ? AND id > ? AND role IN ('user', 'assistant') ORDER BY id LIMIT 14");
     $stmt->execute([$cid, $id]);
     $rows = [...fetch_messages($cid, 14, $id, true), $target, ...$stmt->fetchAll()];
-    echo json_encode(['ok' => true, 'messages' => array_map('chat_message_json', $rows)], JSON_UNESCAPED_UNICODE);
+    echo json_encode(['ok' => true, 'messages' => array_map(static fn (array $m): array => chat_message_json($m, (string) $persona['name']), $rows)], JSON_UNESCAPED_UNICODE);
     exit;
 }
 
@@ -388,7 +389,7 @@ if ($action === 'messages' && $method === 'GET') {
 
     echo json_encode([
         'ok'       => true,
-        'messages' => array_map(static fn (array $m): array => chat_message_json($m)
+        'messages' => array_map(static fn (array $m): array => chat_message_json($m, (string) $persona['name'])
             + ($afterGeneration ? ['versions' => reply_versions_info($cid, $m)] : []), $rows),
         'left'     => $left,
     ], JSON_UNESCAPED_UNICODE);
@@ -411,7 +412,7 @@ if ($action === 'opening' && $method === 'POST') {
     $messages = fetch_messages($cid, 50);
     if ($messages || $conv['opening_questions'] !== '') {
         $questions = chat_opening_questions($conv, $messages, count($messages));
-        echo json_encode(['ok' => true, 'messages' => array_map('chat_message_json', $messages), 'questions' => $questions], JSON_UNESCAPED_UNICODE);
+        echo json_encode(['ok' => true, 'messages' => array_map(static fn (array $m): array => chat_message_json($m, (string) $persona['name']), $messages), 'questions' => $questions], JSON_UNESCAPED_UNICODE);
         exit;
     }
     $opening = chat_generate_opening($persona, $personaPrompts, $conv);
@@ -485,7 +486,7 @@ if ($action === '' && $method === 'GET') {
         'messages'  => $messages,
         'replyVersions' => $replyVersions,
         'totalMsgs' => $total,
-        'personaMemories' => chat_persona_memories((int) $persona['id'], 12),
+        'personaMemories' => chat_persona_memories((int) $persona['id'], (string) $persona['name'], 12),
         'olderLeft' => max(0, $total - count($messages)),
         'targetMessage' => $targetMessage,
         'sourceExcerpt' => $sourceExcerpt ?? false,

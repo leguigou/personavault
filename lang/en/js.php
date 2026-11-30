@@ -90,10 +90,10 @@ return [
     'js.chat.nothing_to_compress' => 'Nothing to summarize',
     'js.chat.compress_failed'     => 'Compression failed',
     'js.chat.memory_updated'      => [
-        'one'   => 'Memory updated — {n} message summarized.',
-        'other' => 'Memory updated — {n} messages summarized.',
+        'one'   => '{name} summarized {n} message.',
+        'other' => '{name} summarized {n} messages.',
     ],
-    'js.chat.memory_phase'        => 'Updating memory…',
+    'js.chat.memory_phase'        => '{name} is summarizing the conversation…',
     'js.chat.web_search_phase'    => 'Searching the web…',
     'js.chat.fb_not_loaded'       => 'The model is not loaded',
     'js.chat.fb_no_reply'         => 'LM Studio did not respond',

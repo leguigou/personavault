@@ -33,6 +33,8 @@ return [
     'settings.look.chat_list_help' => 'La agenda agrupa las conversaciones por personaje. Guarda para aplicar el cambio en Conversaciones.',
     'logs.purpose.opening'       => 'Inicio de conversación',
     'settings.user_profile.title' => 'Sobre mí',
+    'settings.user_profile.first_name' => 'Mi nombre',
+    'settings.user_profile.first_name_help' => 'Se usa en los avisos y se comparte con el modelo para las respuestas y los recuerdos.',
     'settings.user_profile.enable' => 'Usar mi presentación con todos los personajes',
     'settings.user_profile.label' => 'Mi presentación (opcional)',
     'settings.user_profile.help' => 'Escribe unas frases sobre ti y tus preferencias. Si activas la opción, el texto se envía al modelo que responde, incluso si es remoto.',
