@@ -207,6 +207,8 @@ expect(rem.added.some((fact) => fact.length > 90) && rem.memory_msg?.content ===
 const savedMemory = (await (await http('/chat/1/messages')).json()).messages.find((m) => m.id === rem.memory_msg?.id);
 expect(savedMemory?.role === 'memory' && savedMemory.content === rem.memory_msg.content,
     'le texte entier de la bulle mémoire reste visible après rechargement');
+expect((await (await http('/chat/1')).text()).includes('<strong>Camille</strong> ·'),
+    'la bulle de mémoire affiche le prénom du persona');
 await post('/chat/1/autotitle');
 {
     const chatAction = async (cid, action, form = {}) => http(`/chat/${cid}/${action}`, {
@@ -283,7 +285,8 @@ await post('/settings', { provider: 'custom', base_url: testLlmBase + '/remote/v
 await post('/settings/chat', { chat_provider: 'lmstudio', chat_base_url: `http://127.0.0.1:${llmPort}/v1`, chat_model: 'fake-model',
     chat_api_key: 'lms-test-token',
     chat_memory_threshold: '600', chat_memory_target: '300', chat_split_words: '50', chat_split_max_bubbles: '1',
-    facts_frequency: 'each', chat_title_model: 'chat', chat_user_profile_enabled: '1', chat_user_profile: 'Je préfère les voyages en train.' });
+    facts_frequency: 'each', chat_title_model: 'chat', chat_user_profile_enabled: '1', chat_user_profile: 'Je préfère les voyages en train.',
+    chat_user_first_name: 'Guillaume' });
 const profileSettings = await (await http('/settings')).text();
 expect(/name="api_key"[^>]*>\s*<small>\s*[^<]+<code>llm-\*{8}cret<\/code>/.test(profileSettings)
     && /name="chat_api_key"[^>]*>\s*<small>[^<]+<code>lms-\*{8}oken<\/code>/.test(profileSettings)
@@ -293,6 +296,16 @@ expect(/name="api_key"[^>]*>\s*<small>\s*[^<]+<code>llm-\*{8}cret<\/code>/.test(
 expect(/name="chat_user_profile_enabled"[^>]*\bchecked/.test(profileSettings)
     && profileSettings.includes('id="chat-user-profile-field" data-show-if="chat_user_profile_enabled=1">')
     && profileSettings.includes('Je préfère les voyages en train.'), 'la présentation globale est enregistrée et affichée quand elle est activée');
+expect(/name="chat_user_first_name"[^>]*\svalue="Guillaume"/.test(profileSettings), 'le prénom est sauvegardé dans les réglages');
+{
+    const form = (fields) => ({ method: 'POST', form: { _token: csrf, ...fields } });
+    const raw = 'Le personnage a fait une promesse à l’utilisateur.';
+    const saved = await (await http('/chat/1/fact-add', form({ content: raw }))).json();
+    const fact = saved.memories?.find((item) => item.id === saved.id);
+    expect(fact?.content === raw && fact.display_content === 'Camille a fait une promesse à Guillaume.',
+        'le panneau affiche les deux prénoms sans réécrire le souvenir');
+    if (saved.id) await http('/chat/1/fact-delete', form({ fid: saved.id }));
+}
 
 {
     const ping = (path, form = {}, origin = base) => http(path, { method: 'POST', form: { _token: csrf, ...form }, origin });

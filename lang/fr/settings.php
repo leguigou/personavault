@@ -35,6 +35,8 @@ return [
     'settings.look.chat_list_help' => 'Le carnet regroupe les discussions par persona. Enregistre pour appliquer le changement dans Discussions.',
     'logs.purpose.opening'       => 'Ouverture de conversation',
     'settings.user_profile.title' => 'À propos de moi',
+    'settings.user_profile.first_name' => 'Mon prénom',
+    'settings.user_profile.first_name_help' => 'Utilisé dans les notices et transmis au modèle pour les réponses et les souvenirs.',
     'settings.user_profile.enable' => 'Utiliser ma présentation avec tous les personas',
     'settings.user_profile.label' => 'Ma présentation (facultative)',
     'settings.user_profile.help' => 'Quelques phrases sur toi et tes préférences. Quand l’option est activée, ce texte est transmis au modèle utilisé pour répondre, y compris s’il est distant.',

@@ -32,6 +32,8 @@ return [
     'settings.look.chat_list_help' => 'The contact list groups conversations by persona. Save to apply the change in Chats.',
     'logs.purpose.opening'       => 'Conversation opener',
     'settings.user_profile.title' => 'About me',
+    'settings.user_profile.first_name' => 'My first name',
+    'settings.user_profile.first_name_help' => 'Used in notices and shared with the model for replies and memories.',
     'settings.user_profile.enable' => 'Use my introduction with all personas',
     'settings.user_profile.label' => 'My introduction (optional)',
     'settings.user_profile.help' => 'A few sentences about yourself and your preferences. When enabled, this text is shared with the model that replies, including remote models.',

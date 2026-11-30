@@ -372,6 +372,7 @@ function feel_analyze(int $cid): bool
 function feel_state(int $cid, array $persona, int $after = 0): array
 {
     $f = feel_get($cid, $persona);
+    $f['reason'] = chat_memory_display_names($f['reason'], (string) $persona['name']);
     $stmt = db()->prepare("SELECT id, content FROM messages WHERE conversation_id = ? AND role = 'notice' AND id > ? ORDER BY id");
     $stmt->execute([$cid, $after]);
     return ['ok' => true, 'feelings' => $f, 'pending' => feel_due($cid), 'drive' => !duo_can_spawn(),

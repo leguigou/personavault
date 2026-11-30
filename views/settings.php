@@ -287,6 +287,12 @@ $klipyHasKey = $keyPreviews['klipy'] !== '';
 
         <section class="settings-card">
             <h3 class="settings-card-title"><?= e(t('settings.user_profile.title')) ?></h3>
+            <label class="field">
+                <span><?= e(t('settings.user_profile.first_name')) ?></span>
+                <input class="input" type="text" name="chat_user_first_name" autocomplete="given-name" maxlength="60"
+                       value="<?= e(setting('chat_user_first_name', '')) ?>">
+                <small><?= e(t('settings.user_profile.first_name_help')) ?></small>
+            </label>
             <?php $profileEnabled = setting('chat_user_profile_enabled', '0') === '1'; ?>
             <label class="check">
                 <input type="checkbox" name="chat_user_profile_enabled" value="1" aria-controls="chat-user-profile-field chat-user-profile-help" <?= $profileEnabled ? 'checked' : '' ?>>

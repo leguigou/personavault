@@ -40,6 +40,7 @@ $questions = chat_opening_questions($conv, $messages, $totalMsgs);
 
     <section class="chat-main" id="chat" data-chat
              data-conversation-id="<?= (int) $conv['id'] ?>"
+             data-memory-persona="<?= e(chat_first_name((string) $persona['name'])) ?>"
              <?php if ($targetMessage > 0): ?>data-target-message="<?= $targetMessage ?>"<?php endif; ?>
              data-send="/chat/<?= (int) $conv['id'] ?>/send"
              data-compress="/chat/<?= (int) $conv['id'] ?>/compress"
@@ -232,7 +233,7 @@ $questions = chat_opening_questions($conv, $messages, $totalMsgs);
                 <?php if ($role === 'memory'): ?>
                     <div class="msg-memory" data-msg-id="<?= (int) $m['id'] ?>">
                         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5a4 4 0 0 0-4 4 3 3 0 0 0 0 6 3.5 3.5 0 0 0 4 4V5Zm0 0a4 4 0 0 1 4 4 3 3 0 0 1 0 6 3.5 3.5 0 0 1-4 4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
-                        <span><?= e(chat_memory_display_text((string) $m['content'])) ?></span>
+                        <span><strong><?= e(chat_first_name((string) $persona['name'])) ?></strong> · <?= e(chat_memory_display_text((string) $m['content'], (string) $persona['name'])) ?></span>
                     </div>
                 <?php elseif ($role === 'web'): ?>
                     <div class="msg-web" data-msg-id="<?= (int) $m['id'] ?>">
@@ -559,7 +560,7 @@ $questions = chat_opening_questions($conv, $messages, $totalMsgs);
             <ul class="fact-list" data-fact-list>
                 <?php foreach (($personaMemories ?? []) as $fm): ?>
                     <li data-fid="<?= (int) $fm['id'] ?>">
-                        <span class="fact-txt"><?= $fm['subject'] === 'story' ? e(t('chat.facts.story') . ' · ') : '' ?><?= e((string) $fm['content']) ?></span>
+                        <span class="fact-txt"><?= $fm['subject'] === 'story' ? e(t('chat.facts.story') . ' · ') : '' ?><?= e($fm['display_content']) ?></span>
                         <button type="button" class="fact-del" data-fact-del="<?= (int) $fm['id'] ?>" aria-label="<?= e(t('chat.facts.delete')) ?>">&times;</button>
                     </li>
                 <?php endforeach; ?>
