@@ -1659,7 +1659,81 @@ h1, h2, h3 { letter-spacing: -.025em; margin: 0; }
 .chat-id { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; }
 a.chat-id { color: inherit; text-decoration: none; border-radius: 12px; transition: opacity .15s; }
 a.chat-id:active { opacity: .72; }
-.chat-head .ctx-ring-btn { width: 34px; height: 34px; flex: 0 0 auto; }
+.chat-memory-btn {
+    flex: 0 0 auto;
+    min-height: 44px;
+    padding: 0 10px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    font-size: .8125rem;
+    cursor: pointer;
+}
+.chat-memory-btn:hover, .chat-memory-btn[aria-expanded="true"] { background: rgba(var(--ink), .08); }
+.chat-context-notice {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    padding: 6px 12px;
+    border-bottom: 1px solid var(--border-soft);
+    color: var(--muted);
+    font-size: .8125rem;
+    line-height: 1.4;
+}
+.chat-context-notice button { min-height: 36px; }
+.sheet-conversation-title { margin: 3px 0 0; color: var(--muted); font-size: .8125rem; overflow-wrap: anywhere; }
+.sheet-tabs {
+    display: grid;
+    flex: 0 0 auto;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4px;
+    margin-bottom: 10px;
+}
+.sheet-tabs .btn {
+    min-width: 0;
+    min-height: 44px;
+    padding: 6px 3px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+.sheet-tabs [aria-pressed="true"] {
+    border-color: rgba(var(--acc), .6);
+    background: rgba(var(--acc), .14);
+    color: var(--text);
+}
+.sheet-context-action { display: grid; justify-items: start; gap: 8px; }
+.sheet-context-action .hint { margin: 0; }
+.sheet-context-details > summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 44px;
+    font-size: .8125rem;
+}
+.sheet-context-details > summary::after {
+    content: "";
+    width: 7px;
+    height: 7px;
+    margin-inline-end: 4px;
+    border: solid currentColor;
+    border-width: 0 1.5px 1.5px 0;
+    transform: rotate(45deg);
+}
+.sheet-context-details[open] > summary::after { transform: rotate(225deg); }
+.sheet-context-details .sheet-ctx { margin-bottom: 8px; }
+:is(.chat-memory-btn, .sheet-tabs button, .sheet-context-details > summary):focus-visible {
+    outline: 2px solid rgb(var(--acc-pale));
+    outline-offset: 2px;
+}
+@media (max-width: 899px) {
+    .chat-context-notice button { min-height: 44px; }
+    .chat-sheet .sheet-tabs { margin: 0; padding: 8px 16px 0; }
+}
 .chat-avatar {
     width: 36px;
     height: 36px;
@@ -2094,20 +2168,7 @@ button.chat-quote:hover { border-inline-start-color: rgb(var(--acc)); }
 
 
 
-/* anneau de contexte */
-.ctx-ring-btn {
-    flex: 0 0 auto;
-    display: grid;
-    place-items: center;
-    padding: 0;
-    border: 0;
-    background: transparent;
-    cursor: pointer;
-    border-radius: 50%;
-    transition: transform .18s;
-}
-.ctx-ring-btn:hover { transform: scale(1.06); }
-.ctx-ring-btn svg, .mem-gauge svg { display: block; }
+.sheet-ctx svg, .mem-gauge svg { display: block; }
 .ring text { paint-order: stroke; }
 
 .mem-gauge { display: flex; align-items: center; gap: 16px; }
@@ -2128,9 +2189,19 @@ button.chat-quote:hover { border-inline-start-color: rgb(var(--acc)); }
 }
 .mem-head { display: flex; align-items: center; justify-content: space-between; }
 .mem-head h3 { font-size: 13px; font-weight: 650; }
-.mem-pct { font-size: 11px; color: var(--muted-2); }
-.mem-pct.is-hot { color: var(--err-t, #fca5a5); }
-.mem-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px; }
+.mem-form .summary-actions { justify-content: flex-start; }
+.summary-clear {
+    display: block;
+    min-height: 44px;
+    padding: 0 2px;
+    border: 0;
+    background: transparent;
+    color: var(--err-t, #fca5a5);
+    cursor: pointer;
+    text-decoration: underline;
+    text-underline-offset: .2em;
+}
+.mem-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
 .mem-stats div {
     background: var(--card, rgba(var(--ink), .04));
     border: 1px solid var(--border-soft);

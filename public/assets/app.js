@@ -399,7 +399,7 @@
             root.classList.toggle("is-danger", (o.actions || []).some((a) => a.kind === "danger"));
             root.hidden = false;
             document.documentElement.classList.add("modal-open");
-            (main || actions.lastElementChild)?.focus({ preventScroll: true });
+            (o.focusCancel ? actions.firstElementChild : main || actions.lastElementChild)?.focus({ preventScroll: true });
         });
 
         return {
@@ -408,6 +408,7 @@
             confirm: (text, opts = {}) => open({
                 title: opts.title || tr("modal.confirm_title"),
                 text,
+            focusCancel: opts.danger,
                 actions: [
                     { label: opts.cancel || tr("modal.cancel"), value: false },
                     { label: opts.ok || tr("modal.confirm"), value: true, kind: opts.danger ? "danger" : "primary" },
@@ -518,8 +519,8 @@
         });
     });
 
-    /* consigne de la conversation : enregistrée sans recharger la page */
-    document.querySelectorAll("[data-directive-form]").forEach((form) => {
+    /* Enregistrer la consigne et le caractère sans quitter le panneau. */
+    document.querySelectorAll("[data-directive-form], [data-character-form]").forEach((form) => {
         form.addEventListener("submit", async (e) => {
             e.preventDefault();
             const btn = form.querySelector("button[type=submit]");
@@ -531,7 +532,7 @@
                 if (!r.ok || !d.ok) throw new Error(d.error || "");
                 toast(d.message || tr("chat.toggle_saved"));
             } catch (err) {
-                toast(tr("chat.toggle_failed"), true);
+                toast(err.message || tr("chat.toggle_failed"), true);
             } finally {
                 if (btn) btn.disabled = false;
             }
@@ -595,18 +596,19 @@
     document.addEventListener("submit", (e) => {
         const form = e.target;
         if (!(form instanceof HTMLFormElement)) return;
-        const msg = form.dataset.confirm;
+        const submitter = e.submitter || null;
+        const trigger = submitter?.hasAttribute("data-confirm") ? submitter : form;
+        const msg = trigger.dataset.confirm;
         if (!msg) return;
         if (form.dataset.confirmed === "1") {
             delete form.dataset.confirmed;
             return;
         }
         e.preventDefault();
-        const submitter = e.submitter || null;
-        const isDelete = /\/delete$/.test(new URL(form.action, location.href).pathname);
+        const isDelete = trigger.hasAttribute("data-confirm-danger") || /\/delete$/.test(new URL(form.action, location.href).pathname);
         pvModal.confirm(msg, {
-            title: form.dataset.confirmTitle || (isDelete ? tr("modal.delete_title") : tr("modal.confirm_title")),
-            ok: form.dataset.confirmOk || (isDelete ? tr("modal.delete") : tr("modal.confirm")),
+            title: trigger.dataset.confirmTitle || (isDelete ? tr("modal.delete_title") : tr("modal.confirm_title")),
+            ok: trigger.dataset.confirmOk || (isDelete ? tr("modal.delete") : tr("modal.confirm")),
             danger: isDelete,
         }).then((ok) => {
             if (!ok) return;
@@ -3463,33 +3465,69 @@
     });
 
     const chatSheet = document.getElementById("chat-settings");
-    /* un seul panneau, deux sujets : l'anneau ouvre « Contexte et mémoire » (memory),
-       la roue « Conversation » (conversation) ; seules les sections du sujet sont visibles */
+    const sheetMedia = window.matchMedia("(max-width: 899px)");
+    const isSheetMobile = () => sheetMedia.matches;
+    const sheetTitle = chatSheet?.querySelector("#chat-sheet-title");
+    const sheetTabs = chatSheet?.querySelector("[data-sheet-tabs]");
+    const sheetBody = chatSheet?.querySelector(".sheet-body");
+    const sheetBackground = document.querySelector(".chat-shell");
     let sheetGroup = "";
-    const setSheet = (open, group) => {
+    let activeSheetPane = "mood";
+    let sheetTrigger = null;
+    const syncSheetMode = () => {
+        const modal = isSheetMobile() && chatSheet.classList.contains("is-open");
+        if (modal && sheetBackground?.contains(document.activeElement)) sheetTitle.focus({ preventScroll: true });
+        chatSheet.setAttribute("role", modal ? "dialog" : "region");
+        if (modal) chatSheet.setAttribute("aria-modal", "true");
+        else chatSheet.removeAttribute("aria-modal");
+        if (sheetBackground) sheetBackground.inert = modal;
+        document.body.style.overflow = modal ? "hidden" : "";
+    };
+    const showSheetPane = (pane) => {
+        activeSheetPane = pane;
+        chatSheet.querySelectorAll("[data-sheet-group]").forEach((section) => {
+            section.hidden = section.dataset.sheetGroup !== sheetGroup
+                || (sheetGroup === "conversation" && section.dataset.conversationPane !== pane);
+        });
+        sheetTabs.querySelectorAll("[data-settings-pane]").forEach((button) => {
+            button.setAttribute("aria-pressed", String(button.dataset.settingsPane === pane));
+        });
+        chatSheet.scrollTop = 0;
+        sheetBody.scrollTo(0, 0);
+        chatSheet.dispatchEvent(new CustomEvent("pv:chat-sheet-pane", { detail: { group: sheetGroup, pane } }));
+    };
+    const setSheet = (open, group, trigger) => {
         if (!chatSheet) return;
         if (open && group) {
             sheetGroup = group;
-            chatSheet.querySelectorAll("[data-sheet-group]").forEach((s) => {
-                s.hidden = s.dataset.sheetGroup !== group;
-            });
-            const eyebrow = chatSheet.querySelector("[data-sheet-eyebrow]");
-            if (eyebrow) eyebrow.textContent = tr(group === "memory" ? "chat.sheet_memory" : "chat.sheet_conversation");
-            chatSheet.scrollTop = 0;
-            chatSheet.querySelector(".sheet-body")?.scrollTo(0, 0);
+            sheetTrigger = trigger?.closest("[data-chat-more]")?.querySelector("summary") || trigger;
+            sheetTitle.textContent = tr(group === "memory" ? "chat.sheet_memory" : "chat.sheet_conversation");
+            sheetTabs.hidden = group !== "conversation";
+            showSheetPane(trigger?.dataset.sheetPane || activeSheetPane);
         }
         chatSheet.classList.toggle("is-open", open);
-        chatSheet.setAttribute("aria-hidden", String(!open));
         document.querySelectorAll("[data-open-settings]").forEach((b) =>
             b.setAttribute("aria-expanded", String(open && b.dataset.openSettings === sheetGroup))
         );
         document.body.classList.toggle("sheet-open", open);
         chatSheet.style.removeProperty("--drag");
         document.body.style.removeProperty("--backdrop-o");
-        // mobile : feuille qui recouvre la conversation → la page derrière ne défile plus
-        if (isSheetMobile()) document.body.style.overflow = open ? "hidden" : "";
+        if (open) {
+            chatSheet.inert = false;
+            chatSheet.setAttribute("aria-hidden", "false");
+            sheetTitle.focus({ preventScroll: true });
+        }
+        syncSheetMode();
+        if (!open) {
+            if (chatSheet.contains(document.activeElement)) {
+                const fallback = document.querySelector('[data-open-settings="memory"]');
+                (sheetTrigger?.getClientRects().length ? sheetTrigger : fallback)?.focus({ preventScroll: true });
+            }
+            chatSheet.inert = true;
+            chatSheet.setAttribute("aria-hidden", "true");
+            sheetTrigger = null;
+        }
     };
-    const isSheetMobile = () => window.matchMedia("(max-width: 899px)").matches;
 
     /* mobile : fond assombri + tirer la feuille vers le bas pour la refermer
        (par la poignée, l'en-tête, ou le contenu quand il est déjà tout en haut) */
@@ -3580,9 +3618,7 @@
             fromBody = false;
             end();
         });
-        window.addEventListener("resize", () => {
-            if (!isSheetMobile()) document.body.style.overflow = "";
-        });
+        sheetMedia.addEventListener("change", syncSheetMode);
     }
 
     if (chatSheet) {
@@ -3593,23 +3629,42 @@
                 const group = b.dataset.openSettings || "conversation";
                 // même bouton : on referme ; autre bouton : on change de sujet
                 const isOpen = chatSheet.classList.contains("is-open");
-                setSheet(!(isOpen && sheetGroup === group), group);
+                const samePane = !b.dataset.sheetPane || b.dataset.sheetPane === activeSheetPane;
+                setSheet(!(isOpen && sheetGroup === group && samePane), group, b);
             })
         );
         document.querySelectorAll("[data-close-settings]").forEach((b) =>
             b.addEventListener("click", () => setSheet(false))
         );
+        sheetTabs.addEventListener("click", (e) => {
+            const button = e.target.closest("[data-settings-pane]");
+            if (button) showSheetPane(button.dataset.settingsPane);
+        });
+        chatSheet.addEventListener("keydown", (e) => {
+            if (e.key !== "Tab" || !isSheetMobile()) return;
+            const controls = [...chatSheet.querySelectorAll("button, a[href], input, select, textarea, summary")]
+                .filter((el) => el.tabIndex >= 0 && !el.disabled && el.getClientRects().length);
+            const target = document.activeElement;
+            if (e.shiftKey && (target === controls[0] || target === sheetTitle)) {
+                e.preventDefault();
+                controls.at(-1)?.focus();
+            } else if (!e.shiftKey && target === controls.at(-1)) {
+                e.preventDefault();
+                controls[0]?.focus();
+            }
+        });
         // clic à l'extérieur = fermeture (comportement popover)
         document.addEventListener("click", (e) => {
             if (!chatSheet.classList.contains("is-open")) return;
             if (chatSheet.contains(e.target)) return;
-            if (e.target.closest("[data-open-settings]")) return;
+            if (e.target.closest("[data-open-settings], .modal")) return;
             setSheet(false);
         });
     }
 
     document.addEventListener("keydown", (e) => {
         if (e.key !== "Escape") return;
+        if (document.querySelector(".pv-dialog:not([hidden])")) return;
         if (chatSheet && chatSheet.classList.contains("is-open")) setSheet(false);
         document.querySelectorAll(".modal[data-modal]:not([hidden])").forEach(modalClose);
     });
@@ -4340,7 +4395,7 @@
         };
 
         const foot = document.querySelector("[data-chat-foot]");
-        const ringSvgs = document.querySelectorAll("[data-ctx-ring] svg, [data-ctx-ring-big] svg");
+        const ringSvgs = document.querySelectorAll("[data-ctx-ring-big] svg");
         const updateRing = (m) => {
             if (!m) return;
             const c = 2 * Math.PI * 15.5;
@@ -4407,25 +4462,24 @@
             }
         };
 
-        /* le modèle peut être chargé avec une fenêtre plus petite que celle de cette discussion
-           (autre fiche, fenêtre modifiée depuis) : on demande s'il faut le purger pour s'adapter */
-        const wantCtx = parseInt(chat.dataset.ctxWanted || "0", 10);
-        const checkCtxWindow = async () => {
-            if (!wantCtx) return;
-            const d = await fetchStatus();
-            if (!d || !d.ok) return;
-            const inst = (d.loaded || []).find((l) => l.key === d.wanted || l.id === d.wanted);
-            // chargé avec une fenêtre égale ou plus grande : l'historique, découpé à la taille de la discussion,
-            // y tient ; purger ne ferait que recharger le modèle (et relancer la question avec une autre fiche)
-            if (!inst || !Number(inst.ctx) || Number(inst.ctx) >= wantCtx) return;
-            document.dispatchEvent(new CustomEvent("pv:ctx-ask", {
-                detail: { kind: "chat", name: d.wanted, old: Number(inst.ctx), new: wantCtx },
-            }));
-        };
-        checkCtxWindow();
+        const contextNotice = chat.querySelector("[data-context-notice]");
+        const contextNoticeText = contextNotice.querySelector("[data-context-notice-text]");
+        const contextAction = chatSheet.querySelector("[data-context-action]");
+        const reloadContext = contextAction.querySelector("[data-reload-context]");
+        let contextReloading = false;
 
         const paintStatus = (d) => {
             lastStatus = d;
+            const limit = d?.context_limit;
+            contextNotice.hidden = contextAction.hidden = !limit && !contextReloading;
+            const summary = contextReloading ? tr("chat.context_reloading") : limit
+                ? tr("chat.context_limited", { loaded: fmt(limit.loaded), requested: fmt(limit.requested) }) : "";
+            const compact = limit && !contextReloading
+                ? tr("chat.context_compact", { loaded: fmt(limit.loaded), requested: fmt(limit.requested) }) : summary;
+            if (contextNoticeText.textContent !== compact) contextNoticeText.textContent = compact;
+            const detail = contextAction.querySelector("[data-context-action-text]");
+            if (detail.textContent !== summary) detail.textContent = summary;
+            reloadContext.disabled = contextReloading;
             if (!d || d.ok === false) {
                 setDot("ko", d && d.url ? tr("lms.down_url", { url: d.url }) : tr("lms.down"));
             } else if (d.is_loaded) {
@@ -4486,6 +4540,34 @@
                 paintStatus(null);
             }
         };
+        reloadContext.addEventListener("click", async () => {
+            const model = lastStatus?.wanted;
+            if (!model || !lastStatus.context_limit || contextReloading) return;
+            const confirmed = await pvModal.confirm(tr("chat.context_reload_confirm", { model }), {
+                title: reloadContext.textContent.trim(),
+                ok: reloadContext.textContent.trim(),
+                danger: true,
+            });
+            if (!confirmed || contextReloading) return;
+            contextReloading = true;
+            paintStatus(lastStatus);
+            try {
+                const body = new URLSearchParams({ _token: token, model });
+                const res = await fetch(endpoint.replace(/\/send$/, "/reload-context"), { method: "POST", body });
+                const result = await res.json();
+                if (!res.ok || !result.ok) throw new Error(result.error || tr("chat.context_reload_failed"));
+                toast(tr("chat.context_reloaded", { model }));
+            } catch (err) {
+                toast(tr("common.error", { message: err.message }), true);
+            } finally {
+                contextReloading = false;
+                await loadStatus();
+                if (contextAction.hidden && chatSheet.classList.contains("is-open") && activeSheetPane === "model"
+                    && (document.activeElement === document.body || document.activeElement === reloadContext)) {
+                    sheetTabs.querySelector('[data-settings-pane="model"]')?.focus({ preventScroll: true });
+                }
+            }
+        });
 
         /* modèle de cette conversation (test) : enregistré dès le choix, sans toucher au persona */
         const mForm = document.querySelector("[data-model-override]");
@@ -4568,6 +4650,7 @@
                 b.type = "button";
                 b.className = "fact-del";
                 b.dataset.factDel = f.id;
+                b.dataset.factGlobal = f.persona_id === null ? "1" : "0";
                 b.setAttribute("aria-label", tr("facts.delete"));
                 b.innerHTML = "&times;";
                 li.append(s, b);
@@ -4601,6 +4684,9 @@
             factBox.addEventListener("click", async (e) => {
                 const b = e.target.closest("[data-fact-del]");
                 if (!b) return;
+                const confirmText = b.dataset.factGlobal === "1" ? tr("facts.delete_confirm_all") : tr("facts.delete_confirm_persona");
+                if (!await pvModal.confirm(confirmText, { title: tr("facts.delete_shared"), ok: tr("modal.delete"), danger: true })) return;
+                b.disabled = true;
                 const fd = new FormData();
                 fd.append("_token", fToken);
                 fd.append("fid", b.dataset.factDel);
@@ -4609,8 +4695,12 @@
                     const d = await r.json();
                     if (!d.ok) throw new Error(d.error || tr("common.delete_failed"));
                     renderFacts(d.memories);
+                    factBox.querySelector("[data-fact-form] input")?.focus({ preventScroll: true });
+                    toast(tr("facts.deleted"));
                 } catch (err) {
-                    notice(tr("common.error", { message: err.message }));
+                    toast(tr("common.error", { message: err.message }), true);
+                } finally {
+                    b.disabled = false;
                 }
             });
 
@@ -4712,32 +4802,26 @@
 
         const updateMemPanel = (m, summary) => {
             if (!m) return;
-            const box = document.querySelector(".mem-box");
+            const box = document.querySelector(".sheet-context-details");
             if (box) {
                 const vals = box.querySelectorAll(".mem-stats strong");
                 if (vals[0]) vals[0].textContent = m.messages;
                 if (vals[1]) vals[1].textContent = m.unsummarized;
-                if (vals[2]) vals[2].textContent = m.compressions;
-                if (vals[3]) vals[3].textContent = fmt(m.context_tokens);
-                const p = box.querySelector(".mem-pct");
-                if (p) {
-                    p.textContent = tr("chat.percent", { n: m.percent || 0 });
-                    p.classList.toggle("is-hot", (m.percent || 0) > 80);
-                }
             }
             const ctx = document.querySelector(".sheet-ctx-text");
             if (ctx) {
-                const strong = ctx.querySelector("strong");
-                if (strong) strong.textContent = tr("chat.ctx_percent", { n: m.percent || 0 });
                 const sp = ctx.querySelectorAll("span");
                 if (sp[0]) sp[0].textContent = tr("chat.ctx_tokens", { used: fmt(m.context_tokens), window: fmt(m.window) });
                 if (sp[1] && typeof m.compressions === "number") {
                     sp[1].textContent = tr("chat.ctx_auto_summary", { n: m.compressions, threshold: sp[1].dataset.threshold || "" });
                 }
             }
-            if (typeof summary === "string" && summary.trim() !== "") {
+            if (typeof summary === "string") {
                 const ta = document.querySelector('.mem-form textarea[name="summary"]');
-                if (ta) ta.value = summary;
+                if (ta && ta.value === ta.defaultValue) {
+                    ta.defaultValue = summary;
+                    ta.value = summary;
+                }
             }
         };
 
@@ -4868,12 +4952,11 @@
             const data = await compressMemory(true);
             if (data?.ok && data.compressed > 0) {
                 toast(tr("chat.compressed", data.compressed));
-                setTimeout(() => window.location.reload(), 700);
             } else {
                 toast(data?.reason || data?.error || tr(data?.ok ? "chat.nothing_to_compress" : "chat.compress_failed"), true);
-                compressBtn.disabled = false;
-                compressBtn.textContent = original;
             }
+            compressBtn.disabled = false;
+            compressBtn.textContent = original;
         });
 
         /* brouillon par discussion : le texte commencé est retrouvé en revenant (navigateur seulement ;
@@ -7202,7 +7285,7 @@
         const colors = JSON.parse(feel.dataset.gaugeColors || "{}");
         const scroll = document.querySelector("[data-scroll]");
         const head = document.querySelector(".chat-head");
-        const moods = new Map([...feel.querySelectorAll("[data-feel-emotion]")].map((b) => [b.dataset.feelEmotion, b]));
+        const moodSelect = feel.querySelector("[data-feel-mood]");
         const sliders = [...feel.querySelectorAll("[data-feel-slider]")];
         const confirm = feel.querySelector("[data-feel-confirm]");
         const draftStatus = feel.querySelector("[data-feel-draft]");
@@ -7221,13 +7304,9 @@
             if (!fstate) return;
 
             const f = { ...fstate.feelings, ...draft };
-            const mood = moods.get(f.emotion);
-            const color = mood?.style.getPropertyValue("--mood").trim() || f.color;
-            feel.querySelector("[data-feel-mood-label]").textContent = mood?.getAttribute("aria-label") || f.label;
-            moods.forEach((button, key) => {
-                button.disabled = saving;
-                button.setAttribute("aria-checked", String(key === f.emotion));
-            });
+            moodSelect.value = f.emotion;
+            moodSelect.disabled = saving;
+            const color = moodSelect.selectedOptions[0]?.dataset.color || f.color;
             sliders.forEach((slider) => {
                 const k = slider.dataset.feelSlider;
                 const g = slider.closest("[data-feel-gauge]");
@@ -7337,15 +7416,16 @@
             stage(slider.dataset.feelSlider, Number(slider.value));
             paintPanel();
         }));
-        moods.forEach((button, emotion) => button.addEventListener("click", () => {
+        moodSelect.addEventListener("change", () => {
+            const emotion = moodSelect.value;
             const intensity = draft.intensity ?? fstate.feelings.intensity;
             stage("emotion", emotion);
             if (emotion !== "neutre" && intensity === 0) stage("intensity", 60);
             paintPanel();
-        }));
+        });
 
-        document.querySelector('[data-open-settings="memory"]')?.addEventListener("click", () => {
-            if (!fstate) load();
+        chatSheet?.addEventListener("pv:chat-sheet-pane", (e) => {
+            if (!fstate && e.detail.group === "conversation" && e.detail.pane === "mood") load();
         });
         load();
     }
@@ -7357,9 +7437,9 @@
         const ctxBtn = ctxModal.querySelector("[data-ctx-purge]");
         const num = (n) => new Intl.NumberFormat().format(Number(n) || 0);
 
-        const ctxAsk = (kind, name, oldCtx, newCtx) => {
+        const ctxAsk = (name, oldCtx, newCtx) => {
             if (ctxMsg) {
-                ctxMsg.textContent = tr(kind === "chat" ? "ctx_purge.body_chat" : "ctx_purge.body_ask", {
+                ctxMsg.textContent = tr("ctx_purge.body_ask", {
                     name: name || "",
                     old: num(oldCtx),
                     new: num(newCtx),
@@ -7372,15 +7452,9 @@
         if (ctxModal.dataset.ask) {
             try {
                 const ask = JSON.parse(ctxModal.dataset.ask);
-                ctxAsk("ask", ask.name, ask.old, ask.new);
+                ctxAsk(ask.name, ask.old, ask.new);
             } catch (e) { /* demande illisible */ }
         }
-        // demande du chat : la fenêtre de la discussion ne correspond pas à celle du modèle chargé
-        document.addEventListener("pv:ctx-ask", (e) => {
-            const d = e.detail || {};
-            ctxAsk(d.kind || "chat", d.name, d.old, d.new);
-        });
-
         ctxBtn?.addEventListener("click", async () => {
             const original = ctxBtn.textContent;
             ctxBtn.disabled = true;
@@ -7394,8 +7468,6 @@
                 const n = (data.unloaded || []).length;
                 modalClose(ctxModal);
                 toast(n ? tr("ctx_purge.done", { n }) : tr("ctx_purge.nothing"));
-                // le modèle repart avec la bonne fenêtre : on relance le chargement s'il est là
-                document.querySelector("[data-load-model]")?.click();
             } catch (err) {
                 toast(tr("common.error", { message: err.message }), true);
             } finally {

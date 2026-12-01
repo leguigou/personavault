@@ -49,7 +49,6 @@ $questions = chat_opening_questions($conv, $messages, $totalMsgs);
              data-facts-timing="<?= e($__facts['frequency'] === 'off' ? 'off' : $__facts['timing']) ?>"
              data-facts-idle="<?= (int) $__facts['idle'] ?>"
              data-status="/chat/<?= (int) $conv['id'] ?>/status"
-             data-ctx-wanted="<?= (int) $conv['context_window'] ?>"
              data-relationship="/chat/<?= (int) $conv['id'] ?>/relationship"
              <?php if (relationship_memory_on($conv)): ?>data-relationship-window="<?= relationship_wait_ms((int) $persona['id']) ?>"<?php endif; ?>
              <?php if ($openingPending): ?>data-opening="/chat/<?= (int) $conv['id'] ?>/opening"<?php endif; ?>
@@ -95,9 +94,8 @@ $questions = chat_opening_questions($conv, $messages, $totalMsgs);
                     </span>
                 </div>
             </a>
-            <button class="ctx-ring-btn" type="button" data-open-settings="memory" aria-expanded="false"
-                    aria-controls="chat-settings" aria-label="<?= e(t('chat.head.context_memory')) ?>">
-                <span data-ctx-ring><?= chat_ring($memory, 32) ?></span>
+            <button class="chat-memory-btn" type="button" data-open-settings="memory" aria-expanded="false" aria-controls="chat-settings">
+                <?= e(t('chat.memory.title')) ?>
             </button>
             <details class="chat-more" data-chat-more>
                 <summary class="icon-btn" aria-label="<?= e(t('chat.find.menu')) ?>" title="<?= e(t('chat.find.menu')) ?>">
@@ -135,6 +133,11 @@ $questions = chat_opening_questions($conv, $messages, $totalMsgs);
                 </div>
             </details>
         </header>
+        <div class="chat-context-notice" data-context-notice hidden>
+            <span data-context-notice-text role="status"></span>
+            <button class="mini-link" type="button" data-open-settings="conversation" data-sheet-pane="model"
+                    aria-expanded="false" aria-controls="chat-settings"><?= e(t('chat.sheet.model')) ?></button>
+        </div>
 
         <section class="chat-find" data-chat-find data-timezone="<?= e(chat_now()->getTimezone()->getName()) ?>" hidden
                  role="search" aria-label="<?= e(t('chat.find.open')) ?>">
@@ -385,17 +388,22 @@ $questions = chat_opening_questions($conv, $messages, $totalMsgs);
     </section>
 </div>
 
-<!-- panneau : l'anneau montre « Contexte et mémoire », la roue « Conversation » (sections data-sheet-group) -->
-<aside class="chat-sheet" id="chat-settings" aria-hidden="true" aria-label="<?= e(t('chat.sheet.label')) ?>">
+<aside class="chat-sheet" id="chat-settings" role="region" aria-labelledby="chat-sheet-title" aria-hidden="true" inert>
     <!-- poignée : tirer vers le bas pour refermer (mobile) -->
     <div class="sheet-grab" data-sheet-grab aria-hidden="true"><span></span></div>
     <header class="sheet-head" data-sheet-drag>
         <div>
-            <p class="eyebrow" data-sheet-eyebrow><?= e(t('chat.sheet.eyebrow')) ?></p>
-            <h2><?= e((string) $conv['title']) ?></h2>
+            <h2 id="chat-sheet-title" tabindex="-1"><?= e(t('chat.head.settings')) ?></h2>
+            <p class="sheet-conversation-title"><?= e((string) $conv['title']) ?></p>
         </div>
         <button type="button" class="icon-btn btn-close" data-close-settings aria-label="<?= e(t('common.close')) ?>">&times;</button>
     </header>
+    <nav class="sheet-tabs" data-sheet-tabs hidden aria-label="<?= e(t('chat.head.settings')) ?>">
+        <?php foreach (['mood' => t('chat.sheet.mood'), 'character' => t('character.title'), 'options' => t('chat.sheet.options'), 'model' => t('chat.sheet.model')] as $pane => $label): ?>
+            <button type="button" class="btn btn-ghost btn-sm" data-settings-pane="<?= e($pane) ?>"
+                    aria-pressed="<?= $pane === 'mood' ? 'true' : 'false' ?>"><?= e($label) ?></button>
+        <?php endforeach; ?>
+    </nav>
 
     <div class="sheet-body">
         <?php
@@ -407,7 +415,7 @@ $questions = chat_opening_questions($conv, $messages, $totalMsgs);
             t('persona.planning.day_4'), t('persona.planning.day_5'), t('persona.planning.day_6'), t('persona.planning.day_7')];
         ?>
         <form method="post" action="/chat/<?= (int) $conv['id'] ?>/scene-time" class="sheet-card scene-time"
-              data-sheet-group="memory" data-scene-time data-timezone="<?= e($realNow->getTimezone()->getName()) ?>"
+              data-sheet-group="conversation" data-conversation-pane="options" data-scene-time data-timezone="<?= e($realNow->getTimezone()->getName()) ?>"
               data-mode-current="<?= e(t('chat.scene.current')) ?>" data-mode-forced="<?= e(t('chat.scene.forced')) ?>"
               aria-labelledby="scene-title" aria-describedby="scene-help">
             <input type="hidden" name="_token" value="<?= e($token) ?>">
@@ -440,17 +448,17 @@ $questions = chat_opening_questions($conv, $messages, $totalMsgs);
 
         <!-- humeur et ressentis du persona dans cette conversation (src/feelings.php) -->
         <?php $feelRomance = !feel_persona_minor($persona); ?>
-        <section data-sheet-group="conversation" class="sheet-card feel-box" data-feel data-url="/chat/<?= (int) $conv['id'] ?>/feelings"
+        <section data-sheet-group="conversation" data-conversation-pane="mood" class="sheet-card feel-box" data-feel data-url="/chat/<?= (int) $conv['id'] ?>/feelings"
                  data-token="<?= e($token) ?>" data-gauge-colors="<?= e(json_encode(duo_gauge_colors())) ?>">
             <div class="mem-head"><h3><?= e(t('feel.title')) ?></h3></div>
-            <p class="duo-feel-title"><?= e(t('duo.feelings.mood_of', ['name' => (string) $persona['name']])) ?> :
-                <span class="duo-feel-mood" data-feel-mood-label></span></p>
-            <div class="duo-emotions" role="radiogroup" aria-label="<?= e(t('duo.feelings.mood_of', ['name' => (string) $persona['name']])) ?>">
-                <?php foreach (duo_emotions() as $key => $emotion): ?>
-                    <button type="button" class="duo-emotion" role="radio" aria-checked="false" style="--mood: <?= e($emotion['color']) ?>" disabled
-                            data-feel-emotion="<?= e($key) ?>" title="<?= e(duo_emotion_label($key)) ?>" aria-label="<?= e(duo_emotion_label($key)) ?>"></button>
-                <?php endforeach; ?>
-            </div>
+            <label class="field">
+                <span><?= e(t('duo.feelings.mood_of', ['name' => (string) $persona['name']])) ?></span>
+                <select class="input" data-feel-mood disabled>
+                    <?php foreach (duo_emotions() as $key => $emotion): ?>
+                        <option value="<?= e($key) ?>" data-color="<?= e($emotion['color']) ?>"><?= e(duo_emotion_label($key)) ?></option>
+                    <?php endforeach; ?>
+                </select>
+            </label>
             <?php
             $feelGauges = ['intensity' => t('duo.gauge.intensity'), 'friendship' => t('duo.gauge.friendship'),
                 'love' => t('duo.gauge.love'), 'anger' => t('duo.gauge.anger')];
@@ -473,72 +481,32 @@ $questions = chat_opening_questions($conv, $messages, $totalMsgs);
             <?php endforeach; ?>
             <p class="duo-feel-reason" data-feel-reason></p>
             <div class="feel-actions">
-                <button type="button" class="btn btn-primary btn-sm" data-feel-confirm disabled><?= e(t('feel.confirm')) ?></button>
+                <button type="button" class="btn btn-primary btn-sm" data-feel-confirm disabled><?= e(t('chat.sheet.save')) ?></button>
                 <span class="hint" role="status" data-feel-draft hidden><?= e(t('feel.unsaved')) ?></span>
             </div>
             <p class="hint"><?= e($feelRomance ? t('feel.help') : t('feel.help_minor', ['age' => FEEL_MIN_AGE])) ?></p>
             <p class="hint"><?= e(t('feel.prompt_help')) ?></p>
-            <?php $remorse = $conv['remorse_override'] ?? null; ?>
-            <form method="post" action="/chat/<?= (int) $conv['id'] ?>/character" class="sheet-directive">
-                <input type="hidden" name="_token" value="<?= e($token) ?>">
-                <div class="field" data-level-control>
-                    <label>
-                        <?= e(t('character.remorse')) ?>
-                        <span data-level-amount <?= $remorse === null ? 'hidden' : '' ?>><output data-level-value><?= (int) ($remorse ?? 50) ?></output>/100</span>
-                        <input class="input" type="range" name="remorse" min="0" max="100" value="<?= (int) ($remorse ?? 50) ?>" data-level-slider>
-                    </label>
-                    <label class="check">
-                        <input type="checkbox" name="automatic_remorse" value="1" <?= $remorse === null ? 'checked' : '' ?> data-level-default>
-                        <span><?= e(t('character.remorse_auto')) ?></span>
-                    </label>
-                    <small><?= e(t('character.remorse_help')) ?></small>
-                </div>
-                <div class="form-actions">
-                    <button class="btn btn-ghost btn-sm" type="submit"><?= e(t('chat.sheet.save')) ?></button>
-                </div>
-            </form>
-        </section>
-
-        <section data-sheet-group="memory" class="sheet-ctx">
-            <span data-ctx-ring-big><?= chat_ring($memory, 62) ?></span>
-            <div class="sheet-ctx-text">
-                <strong><?= e(t('chat.sheet.ctx_percent', ['percent' => (int) $memory['percent']])) ?></strong>
-                <span><?= e(t('chat.sheet.ctx_tokens', ['used' => $fmt((float) $memory['context_tokens']), 'window' => $fmt((float) $memory['window'])])) ?></span>
-                <span data-threshold="<?= e($fmt((float) chat_memory_threshold())) ?>"><?= e(t('js.chat.ctx_auto_summary', ['n' => (int) $memory['compressions'], 'threshold' => $fmt((float) chat_memory_threshold())])) ?></span>
-            </div>
         </section>
 
         <!-- mémoire -->
         <section data-sheet-group="memory" class="mem-box">
             <div class="mem-head">
-                <h3><?= e(t('chat.memory.title')) ?></h3>
-                <span class="mem-pct <?= $memory['percent'] > 80 ? 'is-hot' : '' ?>"><?= e(t('chat.memory.percent', ['percent' => (int) $memory['percent']])) ?></span>
-            </div>
-
-            <div class="mem-stats">
-                <div><strong><?= (int) $memory['messages'] ?></strong><span><?= e(t('chat.memory.stat_messages')) ?></span></div>
-                <div><strong><?= (int) $memory['unsummarized'] ?></strong><span><?= e(t('chat.memory.stat_unsummarized')) ?></span></div>
-                <div><strong><?= (int) $memory['compressions'] ?></strong><span><?= e(t('chat.memory.stat_compressions')) ?></span></div>
-                <div><strong><?= $fmt((float) $memory['context_tokens']) ?></strong><span><?= e(t('chat.memory.stat_tokens')) ?></span></div>
+                <h3 id="chat-summary-title"><?= e(t('chat.memory.summary_label')) ?></h3>
             </div>
 
             <form method="post" action="/chat/<?= (int) $conv['id'] ?>/memory" class="mem-form">
                 <input type="hidden" name="_token" value="<?= e($token) ?>">
-                <label class="field">
-                    <span><?= e(t('chat.memory.summary_label')) ?></span>
-                    <textarea class="input" name="summary" rows="5" placeholder="<?= e(t('chat.memory.summary_placeholder')) ?>"><?= e((string) $conv['summary']) ?></textarea>
-                </label>
-                <div class="form-actions">
-                    <button class="btn btn-ghost btn-sm" type="submit" name="op" value="clear" formnovalidate><?= e(t('chat.memory.clear')) ?></button>
-                    <button class="btn btn-ghost btn-sm" type="button" data-compress-now><?= e(t('chat.memory.compress')) ?></button>
+                <textarea class="input" name="summary" rows="5" aria-labelledby="chat-summary-title"
+                          placeholder="<?= e(t('chat.memory.summary_placeholder')) ?>"><?= e((string) $conv['summary']) ?></textarea>
+                <div class="form-actions summary-actions">
                     <button class="btn btn-primary btn-sm" type="submit" name="op" value="save"><?= e(t('chat.sheet.save')) ?></button>
+                    <button class="btn btn-ghost btn-sm" type="button" data-compress-now><?= e(t('chat.memory.compress')) ?></button>
                 </div>
+                <button class="summary-clear" type="submit" name="op" value="clear" formnovalidate
+                        data-confirm="<?= e(t('chat.memory.clear_confirm')) ?>" data-confirm-danger
+                        data-confirm-title="<?= e(t('chat.memory.clear')) ?>" data-confirm-ok="<?= e(t('chat.memory.clear')) ?>"><?= e(t('chat.memory.clear')) ?></button>
             </form>
 
-            <a class="mem-link" href="/memories">
-                <?= e(t('chat.memory.manage')) . "\n" ?>
-                <svg viewBox="0 0 24 24" class="ico"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            </a>
         </section>
 
         <!-- souvenirs partagés avec toutes les conversations du persona -->
@@ -562,7 +530,8 @@ $questions = chat_opening_questions($conv, $messages, $totalMsgs);
                 <?php foreach (($personaMemories ?? []) as $fm): ?>
                     <li data-fid="<?= (int) $fm['id'] ?>">
                         <span class="fact-txt"><?= $fm['subject'] === 'story' ? e(t('chat.facts.story') . ' · ') : '' ?><?= e($fm['display_content']) ?></span>
-                        <button type="button" class="fact-del" data-fact-del="<?= (int) $fm['id'] ?>" aria-label="<?= e(t('chat.facts.delete')) ?>">&times;</button>
+                        <button type="button" class="fact-del" data-fact-del="<?= (int) $fm['id'] ?>"
+                                data-fact-global="<?= $fm['persona_id'] === null ? '1' : '0' ?>" aria-label="<?= e(t('chat.facts.delete')) ?>">&times;</button>
                     </li>
                 <?php endforeach; ?>
                 <?php if (empty($personaMemories)): ?>
@@ -591,9 +560,24 @@ $questions = chat_opening_questions($conv, $messages, $totalMsgs);
             <ul class="fact-list recall-list" data-recall-list></ul>
         </section>
 
-        <section class="sheet-card sheet-settings-group" data-sheet-group="conversation">
+        <details data-sheet-group="memory" class="sheet-advanced sheet-context-details">
+            <summary><?= e(t('chat.memory.context_details')) ?></summary>
+            <div class="sheet-ctx">
+                <span data-ctx-ring-big><?= chat_ring($memory, 52) ?></span>
+                <div class="sheet-ctx-text">
+                    <span><?= e(t('chat.sheet.ctx_tokens', ['used' => $fmt((float) $memory['context_tokens']), 'window' => $fmt((float) $memory['window'])])) ?></span>
+                    <span data-threshold="<?= e($fmt((float) chat_memory_threshold())) ?>"><?= e(t('js.chat.ctx_auto_summary', ['n' => (int) $memory['compressions'], 'threshold' => $fmt((float) chat_memory_threshold())])) ?></span>
+                </div>
+            </div>
+            <div class="mem-stats">
+                <div><strong><?= (int) $memory['messages'] ?></strong><span><?= e(t('chat.memory.stat_messages')) ?></span></div>
+                <div><strong><?= (int) $memory['unsummarized'] ?></strong><span><?= e(t('chat.memory.stat_unsummarized')) ?></span></div>
+            </div>
+        </details>
+
+        <section class="sheet-card sheet-settings-group" data-sheet-group="conversation" data-conversation-pane="character">
             <div class="mem-head"><h3><?= e(t('character.title')) ?></h3></div>
-            <form method="post" action="/chat/<?= (int) $conv['id'] ?>/character" class="sheet-directive">
+            <form method="post" action="/chat/<?= (int) $conv['id'] ?>/character" class="sheet-directive" data-character-form>
                 <input type="hidden" name="_token" value="<?= e($token) ?>">
                 <?php
                 if ($feelRomance):
@@ -621,14 +605,28 @@ $questions = chat_opening_questions($conv, $messages, $totalMsgs);
                     </label>
                     <small><?= e(t('character.obedience_help')) ?></small>
                 </div>
+                <?php $remorse = $conv['remorse_override'] ?? null; ?>
+                <div class="field" data-level-control>
+                    <label>
+                        <?= e(t('character.remorse')) ?>
+                        <span data-level-amount <?= $remorse === null ? 'hidden' : '' ?>><output data-level-value><?= (int) ($remorse ?? 50) ?></output>/100</span>
+                        <input class="input" type="range" name="remorse" min="0" max="100" value="<?= (int) ($remorse ?? 50) ?>" data-level-slider>
+                    </label>
+                    <label class="check">
+                        <input type="checkbox" name="automatic_remorse" value="1" <?= $remorse === null ? 'checked' : '' ?> data-level-default>
+                        <span><?= e(t('character.remorse_auto')) ?></span>
+                    </label>
+                    <small><?= e(t('character.remorse_help')) ?></small>
+                </div>
                 <div class="form-actions">
-                    <button class="btn btn-ghost btn-sm" type="submit"><?= e(t('chat.sheet.save')) ?></button>
+                    <button class="btn btn-primary btn-sm" type="submit"><?= e(t('chat.sheet.save')) ?></button>
                 </div>
             </form>
         </section>
 
-        <section class="sheet-card sheet-settings-group" data-sheet-group="conversation">
+        <section class="sheet-card sheet-settings-group" data-sheet-group="conversation" data-conversation-pane="options">
             <div class="mem-head"><h3><?= e(t('chat.sheet.behavior')) ?></h3></div>
+            <p class="hint"><?= e(t('chat.sheet.autosave')) ?></p>
             <!-- options propres à cette conversation -->
             <form method="post" action="/chat/<?= (int) $conv['id'] ?>/toggles" class="sheet-form">
                 <input type="hidden" name="_token" value="<?= e($token) ?>">
@@ -724,8 +722,12 @@ $questions = chat_opening_questions($conv, $messages, $totalMsgs);
             </form>
         </section>
 
-        <section class="sheet-card sheet-settings-group" data-sheet-group="conversation">
+        <section class="sheet-card sheet-settings-group" data-sheet-group="conversation" data-conversation-pane="model">
             <div class="mem-head"><h3><?= e(t('chat.sheet.generation')) ?></h3></div>
+            <div class="sheet-context-action" data-context-action hidden>
+                <p class="hint" data-context-action-text role="status"></p>
+                <button class="btn btn-ghost btn-sm" type="button" data-reload-context><?= e(t('chat.model.reload_context')) ?></button>
+            </div>
             <!-- modèle de CETTE conversation (pour tester), sans toucher au persona -->
             <?php
             $overrideModel = trim((string) ($conv['model_override'] ?? ''));
@@ -830,7 +832,7 @@ $questions = chat_opening_questions($conv, $messages, $totalMsgs);
             </section>
         </section>
 
-        <section class="sheet-card sheet-settings-group" data-sheet-group="conversation">
+        <section class="sheet-card sheet-settings-group" data-sheet-group="conversation" data-conversation-pane="options">
             <div class="mem-head"><h3><?= e(t('chat.sheet.manage')) ?></h3></div>
             <!-- exporter toute la conversation (texte, Markdown, page imprimable → PDF) -->
             <section class="recall-box export-box">

@@ -4,6 +4,13 @@
  * Mismas claves que lang/fr/chat.php (referencia). Se tutea al usuario, como en francés.
  */
 return [
+    'chat.sheet.mood' => 'Ánimo',
+    'chat.sheet.options' => 'Opciones',
+    'chat.sheet.model' => 'Modelo',
+    'chat.sheet.autosave' => 'Estos interruptores se guardan al cambiarlos.',
+    'chat.memory.context_details' => 'Detalles del contexto',
+    'chat.memory.clear_confirm' => 'Se borrará el resumen de esta conversación y se reiniciará la compresión. Los mensajes y los recuerdos compartidos seguirán disponibles.',
+    'chat.model.reload_context' => 'Recargar este modelo',
     'chat.scene.title' => 'Día y hora',
     'chat.scene.current' => 'Actual',
     'chat.scene.forced' => 'Forzado',
@@ -172,10 +179,10 @@ return [
     'chat.memory.stat_unsummarized' => 'sin resumir',
     'chat.memory.stat_compressions' => 'compresiones',
     'chat.memory.stat_tokens'       => 'tokens',
-    'chat.memory.summary_label'     => 'Resumen actual',
+    'chat.memory.summary_label'     => 'Resumen de la conversación',
     'chat.memory.summary_placeholder' => 'Vacío por ahora: se rellena automáticamente cuando la conversación se alarga.',
-    'chat.memory.clear'             => 'Borrar',
-    'chat.memory.compress'          => 'Comprimir',
+    'chat.memory.clear'             => 'Borrar resumen',
+    'chat.memory.compress'          => 'Resumir mensajes',
     'chat.memory.manage'            => 'Gestionar los recuerdos duraderos',
 
     // --- recuerdos compartidos
@@ -183,7 +190,7 @@ return [
     'chat.facts.manage_all'         => 'Gestionar todo',
     'chat.facts.hint'               => 'Válidos para todas las conversaciones con {name}.',
     'chat.facts.use'                => 'Usar estos recuerdos en esta conversación',
-    'chat.facts.delete'             => 'Eliminar este recuerdo',
+    'chat.facts.delete'             => 'Eliminar este recuerdo compartido',
     'chat.facts.empty'              => 'Todavía no hay recuerdos.',
     'chat.facts.add_placeholder'    => 'Añadir un recuerdo…',
     'chat.facts.add_label'          => 'Nuevo recuerdo',

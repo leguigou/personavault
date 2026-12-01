@@ -1445,8 +1445,6 @@ try {
     unset($_SERVER['HTTP_X_PV_QUIET']);
     $check(array_column($_SESSION['flash'], 'type') === ['error'], 'suppression différée (« Annuler ») : pas de message de réussite laissé pour la page suivante, les erreurs restent');
     $_SESSION['flash'] = [];
-    $js = (string) file_get_contents(dirname(__DIR__) . '/public/assets/app.js');
-    $check(str_contains($js, 'Number(inst.ctx) >= wantCtx'), 'discussion : purge proposée seulement si le modèle est chargé avec une fenêtre plus petite');
 
     echo PHP_EOL . '— GIF variés (KLIPY)' . PHP_EOL;
     $check(klipy_shuffle(), 'GIF : variété active par défaut');

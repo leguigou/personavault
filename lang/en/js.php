@@ -4,10 +4,19 @@
  * The js.modal.*, js.unsaved.* and js.chat.jump keys are in common.php.
  */
 return [
-    'js.ctx_purge.body_ask' => 'The context window of {name} changes from {old} to {new} tokens. The loaded model keeps the old value: purge it?',
-    'js.ctx_purge.body_chat' => 'This conversation asks for {new} tokens, but the model is loaded with only {old}: the conversation may not fit. Purge it so it reloads with the right size?',
+    'js.chat.context_limited' => 'Available context: {loaded} of {requested} requested tokens. The chat adapts to this limit.',
+    'js.chat.context_compact' => 'Context limited to {loaded} / {requested} tokens',
+    'js.chat.context_reloading' => 'Reloading the model…',
+    'js.chat.context_reload_confirm' => 'Only {model} will reload with the requested context. Other chats using this model may be briefly interrupted.',
+    'js.chat.context_reloaded' => '{model} is ready.',
+    'js.chat.context_reload_failed' => 'Could not reload this model.',
+    'js.facts.delete_shared' => 'Delete this shared memory',
+    'js.facts.delete_confirm_persona' => 'This removes the memory from all conversations with this persona.',
+    'js.facts.delete_confirm_all' => 'This removes the global memory from conversations with every persona.',
+    'js.facts.deleted' => 'Memory deleted.',
+    'js.ctx_purge.body_ask' => 'The context window for {name} changes from {old} to {new} tokens. The new value takes effect the next time the model loads.',
     'js.ctx_purge.purging' => 'Purging…',
-    'js.ctx_purge.done' => 'Model purged. It will load again with the new window.',
+    'js.ctx_purge.done' => 'Models unloaded.',
     'js.ctx_purge.nothing' => 'No model loaded: nothing to purge.',
     'js.ctx_purge.failed' => 'Unable to purge.',
     'js.chat.retry_last_message' => 'Retry response',
@@ -193,8 +202,8 @@ return [
     // date et heure affichées sous un message touché ({date} : « Aujourd’hui », « 8 nov. »…)
     'js.chat.msg_time' => '{date} at {time}',
     // titres du panneau de la conversation (anneau / roue)
-    'js.chat.sheet_memory' => 'Context and memory',
-    'js.chat.sheet_conversation' => 'Conversation',
+    'js.chat.sheet_memory' => 'Memory',
+    'js.chat.sheet_conversation' => 'Conversation settings',
     // interrupteurs de la conversation enregistrés au changement
     'js.chat.toggle_saved' => 'Saved',
     'js.chat.toggle_failed' => 'Couldn’t save, please try again.',
