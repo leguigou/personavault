@@ -1660,9 +1660,13 @@ h1, h2, h3 { letter-spacing: -.025em; margin: 0; }
 a.chat-id { color: inherit; text-decoration: none; border-radius: 12px; transition: opacity .15s; }
 a.chat-id:active { opacity: .72; }
 .chat-memory-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
     flex: 0 0 auto;
     min-height: 44px;
-    padding: 0 10px;
+    padding: 0 9px;
     border: 1px solid var(--border);
     border-radius: 12px;
     background: transparent;
@@ -1671,6 +1675,8 @@ a.chat-id:active { opacity: .72; }
     font-size: .8125rem;
     cursor: pointer;
 }
+.chat-memory-btn svg { display: block; overflow: visible; }
+.chat-memory-btn .ring-tick { stroke: var(--text); }
 .chat-memory-btn:hover, .chat-memory-btn[aria-expanded="true"] { background: rgba(var(--ink), .08); }
 .chat-context-notice {
     display: flex;

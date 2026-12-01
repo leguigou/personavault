@@ -95,6 +95,7 @@ $questions = chat_opening_questions($conv, $messages, $totalMsgs);
                 </div>
             </a>
             <button class="chat-memory-btn" type="button" data-open-settings="memory" aria-expanded="false" aria-controls="chat-settings">
+                <span data-ctx-ring aria-hidden="true"><?= chat_ring($memory, 28) ?></span>
                 <?= e(t('chat.memory.title')) ?>
             </button>
             <details class="chat-more" data-chat-more>
