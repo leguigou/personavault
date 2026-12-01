@@ -3657,7 +3657,7 @@
         document.addEventListener("click", (e) => {
             if (!chatSheet.classList.contains("is-open")) return;
             if (chatSheet.contains(e.target)) return;
-            if (e.target.closest("[data-open-settings]")) return;
+            if (e.target.closest("[data-open-settings], .modal")) return;
             setSheet(false);
         });
     }
