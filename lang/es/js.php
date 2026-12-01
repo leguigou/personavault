@@ -4,10 +4,19 @@
  * Las claves js.modal.*, js.unsaved.* y js.chat.jump están en common.php.
  */
 return [
-    'js.ctx_purge.body_ask' => 'La ventana de contexto de {name} pasa de {old} a {new} tokens. El modelo cargado mantiene el valor anterior: ¿purgarlo?',
-    'js.ctx_purge.body_chat' => 'Esta conversación pide {new} tokens, pero el modelo está cargado con solo {old}: la conversación podría no caber. ¿Purgarlo para que se recargue con el tamaño correcto?',
+    'js.chat.context_limited' => 'Contexto disponible: {loaded} de los {requested} tokens solicitados. El chat se adapta a este límite.',
+    'js.chat.context_compact' => 'Contexto limitado a {loaded} / {requested} tokens',
+    'js.chat.context_reloading' => 'Recargando el modelo…',
+    'js.chat.context_reload_confirm' => 'Solo se recargará {model} con el contexto solicitado. Las demás conversaciones que usan este modelo pueden interrumpirse brevemente.',
+    'js.chat.context_reloaded' => '{model} está listo.',
+    'js.chat.context_reload_failed' => 'No se pudo recargar este modelo.',
+    'js.facts.delete_shared' => 'Eliminar este recuerdo compartido',
+    'js.facts.delete_confirm_persona' => 'El recuerdo se eliminará de todas las conversaciones con este personaje.',
+    'js.facts.delete_confirm_all' => 'El recuerdo global se eliminará de las conversaciones con todos los personajes.',
+    'js.facts.deleted' => 'Recuerdo eliminado.',
+    'js.ctx_purge.body_ask' => 'La ventana de contexto de {name} cambia de {old} a {new} tokens. El nuevo valor se aplicará cuando el modelo se vuelva a cargar.',
     'js.ctx_purge.purging' => 'Purgando…',
-    'js.ctx_purge.done' => 'Modelo purgado. Se cargará de nuevo con la nueva ventana.',
+    'js.ctx_purge.done' => 'Se descargaron los modelos.',
     'js.ctx_purge.nothing' => 'Ningún modelo cargado: nada que purgar.',
     'js.ctx_purge.failed' => 'No se pudo purgar.',
     'js.chat.retry_last_message' => 'Reintentar la respuesta',
@@ -193,8 +202,8 @@ return [
     // date et heure affichées sous un message touché ({date} : « Aujourd’hui », « 8 nov. »…)
     'js.chat.msg_time' => '{date}, {time}',
     // titres du panneau de la conversation (anneau / roue)
-    'js.chat.sheet_memory' => 'Contexto y memoria',
-    'js.chat.sheet_conversation' => 'Conversación',
+    'js.chat.sheet_memory' => 'Memoria',
+    'js.chat.sheet_conversation' => 'Ajustes de la conversación',
     // interrupteurs de la conversation enregistrés au changement
     'js.chat.toggle_saved' => 'Guardado',
     'js.chat.toggle_failed' => 'No se pudo guardar, vuelve a intentarlo.',

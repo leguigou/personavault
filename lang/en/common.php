@@ -6,9 +6,9 @@ return [
     '_name' => 'English',
 
     // --- context window ("purge the model?" modal)
-    'ctx_purge.title'  => 'Model window too small',
-    'ctx_purge.hint'   => 'The model picks up the new window the next time it loads. Without purging, it keeps the old value until it is unloaded.',
-    'ctx_purge.purge'  => 'Purge the model',
+    'ctx_purge.title'  => 'Apply the new context size',
+    'ctx_purge.hint'   => 'This action unloads all models currently loaded in LM Studio.',
+    'ctx_purge.purge'  => 'Unload all models',
     'ctx_purge.later'  => 'Later',
 
     // --- general

@@ -11,7 +11,10 @@ if ($action === 'status' && $method === 'GET') {
     session_write_close();
     header('Content-Type: application/json; charset=utf-8');
     $st     = lms_status();
-    $wanted = (string) ($conv['model'] !== '' ? $conv['model'] : chat_llm_config()['model']);
+    $cfg = chat_llm_config_for($conv);
+    $wanted = (string) $cfg['model'];
+    $window = max(2048, (int) $conv['context_window']);
+    $loadedContext = $cfg['provider'] === 'lmstudio' ? chat_loaded_model_context($wanted, $st['loaded']) : null;
     $ids    = array_column($st['loaded'], 'id');
     $keys   = array_column($st['loaded'], 'key');
     echo json_encode([
@@ -22,10 +25,49 @@ if ($action === 'status' && $method === 'GET') {
         'wanted'    => $wanted,
         'url'       => lms_root(),
         'is_loaded' => in_array($wanted, $ids, true) || in_array($wanted, $keys, true),
+        'context_limit' => $loadedContext > 0 && $loadedContext < $window
+            ? ['loaded' => $loadedContext, 'requested' => $window] : null,
         'vision'    => ($st['types'][$wanted] ?? '') === 'vlm',
         // modèles qui lisent les images : 👁 dans la liste « Modèle de cette conversation »
         'vision_models' => array_keys(array_filter($st['types'], static fn ($t) => $t === 'vlm')),
     ], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
+if ($action === 'reload-context' && $method === 'POST') {
+    header('Content-Type: application/json; charset=utf-8');
+    csrf_check_json();
+    session_write_close();
+    $chatLock = chat_require_write_lock($cid);
+    $current = chat_conv_effective($cid);
+    $cfg = $current ? chat_llm_config_for($current) : [];
+    $model = (string) ($cfg['model'] ?? '');
+    if (($cfg['provider'] ?? '') !== 'lmstudio' || $model === '' || $model !== ($_POST['model'] ?? '')) {
+        http_response_code(409);
+        echo json_encode(['ok' => false, 'error' => t('error.lms.context_model_changed')], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+
+    $window = max(2048, (int) $current['context_window']);
+    $status = lms_status();
+    if (!$status['reachable']) {
+        echo json_encode(['ok' => false, 'error' => t('error.lms.down')], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+    $matching = array_filter($status['loaded'], static fn (array $instance): bool =>
+        $instance['key'] === $model || $instance['id'] === $model);
+    $undersized = array_filter($matching, static fn (array $instance): bool =>
+        $instance['ctx'] > 0 && $instance['ctx'] < $window);
+    foreach ($undersized as $instance) {
+        if (!lms_unload($instance['id'])) {
+            echo json_encode(['ok' => false, 'error' => t('error.lms.context_unload_failed', ['model' => $model])], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+    }
+
+    lms_touch_activity();
+    $ok = count($matching) > count($undersized) || lms_load_sync($model, $window);
+    echo json_encode(['ok' => $ok, 'error' => $ok ? null : t('error.lms.load_failed')], JSON_UNESCAPED_UNICODE);
     exit;
 }
 

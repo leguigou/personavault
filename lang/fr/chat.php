@@ -4,6 +4,13 @@
  * Toute clé ajoutée ici doit exister dans lang/en/chat.php et lang/es/chat.php (vérifié par bin/i18n-check.php).
  */
 return [
+    'chat.sheet.mood' => 'Humeur',
+    'chat.sheet.options' => 'Options',
+    'chat.sheet.model' => 'Modèle',
+    'chat.sheet.autosave' => 'Ces interrupteurs s’enregistrent dès que tu les changes.',
+    'chat.memory.context_details' => 'Détails du contexte',
+    'chat.memory.clear_confirm' => 'Le résumé de cette discussion sera effacé et les prochaines compressions repartiront de zéro. Les messages et les souvenirs partagés restent disponibles.',
+    'chat.model.reload_context' => 'Recharger ce modèle',
     'chat.scene.title' => 'Jour et heure',
     'chat.scene.current' => 'Actuel',
     'chat.scene.forced' => 'Forcé',
@@ -173,10 +180,10 @@ return [
     'chat.memory.stat_unsummarized' => 'non résumés',
     'chat.memory.stat_compressions' => 'compressions',
     'chat.memory.stat_tokens'       => 'tokens',
-    'chat.memory.summary_label'     => 'Résumé courant',
+    'chat.memory.summary_label'     => 'Résumé de la conversation',
     'chat.memory.summary_placeholder' => 'Vide pour l’instant : il se remplit automatiquement quand la conversation devient longue.',
-    'chat.memory.clear'             => 'Effacer',
-    'chat.memory.compress'          => 'Compresser',
+    'chat.memory.clear'             => 'Effacer le résumé',
+    'chat.memory.compress'          => 'Résumer les messages',
     'chat.memory.manage'            => 'Gérer les souvenirs durables',
 
     // --- souvenirs partagés
@@ -184,7 +191,7 @@ return [
     'chat.facts.manage_all'         => 'Tout gérer',
     'chat.facts.hint'               => 'Valables pour toutes les conversations avec {name}.',
     'chat.facts.use'                => 'Utiliser ces souvenirs dans cette conversation',
-    'chat.facts.delete'             => 'Supprimer ce souvenir',
+    'chat.facts.delete'             => 'Supprimer ce souvenir partagé',
     'chat.facts.empty'              => 'Aucun souvenir pour l’instant.',
     'chat.facts.add_placeholder'    => 'Ajouter un souvenir…',
     'chat.facts.add_label'          => 'Nouveau souvenir',

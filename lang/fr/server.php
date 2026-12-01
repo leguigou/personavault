@@ -7,6 +7,8 @@
  * Paramètres entre accolades : {name}. Pluriels : ['one' => …, 'other' => …] avec {n}.
  */
 return [
+    'error.lms.context_model_changed' => 'Le modèle de cette conversation a changé. Vérifie le réglage avant de réessayer.',
+    'error.lms.context_unload_failed' => 'Impossible de décharger « {model} ».',
     'assist.turn.ready' => 'La fiche est prête à relire. Tu peux aussi continuer à ajouter des détails ici.',
     'assist.turn.paused' => 'La fiche n’a pas avancé sur les derniers échanges. Tu peux la relire avec des suggestions pour les champs manquants, ajouter tes propres précisions ou reprendre les questions.',
     'assist.ask.name' => 'Comment s’appelle ton personnage ?',
@@ -31,7 +33,7 @@ return [
     'flash.chat.model_override_set' => 'Cette conversation utilise maintenant {model}.',
     'flash.chat.model_override_cleared' => 'Retour au modèle du persona.',
     'flash.chat.deleted'          => 'Conversation supprimée.',
-    'flash.chat.memory_cleared'   => 'Mémoire effacée : la prochaine compression repartira de zéro.',
+    'flash.chat.memory_cleared'   => 'Résumé effacé. La prochaine compression repartira de zéro.',
     'flash.chat.summary_saved'    => 'Résumé enregistré.',
     'flash.memory.empty'          => 'Le souvenir est vide.',
     'flash.memory.added'          => 'Souvenir ajouté.',

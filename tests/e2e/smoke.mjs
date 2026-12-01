@@ -209,6 +209,25 @@ expect(savedMemory?.role === 'memory' && savedMemory.content === rem.memory_msg.
     'le texte entier de la bulle mémoire reste visible après rechargement');
 expect((await (await http('/chat/1')).text()).includes('<strong>Camille</strong> ·'),
     'la bulle de mémoire affiche le prénom du persona');
+{
+    const control = `http://127.0.0.1:${llmPort}/test/context-reload`;
+    await fetch(control, { method: 'POST', body: 'start' });
+    try {
+        const before = await (await http('/chat/1/status')).json();
+        const reload = (model) => http('/chat/1/reload-context', { method: 'POST', form: { _token: csrf, model } });
+        expect(before.context_limit?.loaded === 4096 && before.context_limit.requested > 4096,
+            'le chat connaît la limite réellement disponible');
+        expect((await reload('other-model')).status === 409, 'une demande pour le mauvais modèle est refusée');
+        expect((await (await reload('fake-model')).json()).ok, 'le modèle de cette conversation peut être rechargé');
+        const state = await (await fetch(control)).json();
+        expect(JSON.stringify(state.calls) === JSON.stringify([
+            ['unload', 'target-instance'], ['load', 'fake-model', before.context_limit?.requested],
+        ]), 'le rechargement préserve les autres modèles');
+        expect((await (await http('/chat/1/status')).json()).context_limit === null, 'la limite disparaît après rechargement');
+    } finally {
+        await fetch(control, { method: 'POST', body: 'stop' });
+    }
+}
 await post('/chat/1/autotitle');
 {
     const chatAction = async (cid, action, form = {}) => http(`/chat/${cid}/${action}`, {
@@ -1171,8 +1190,8 @@ expect(/Discussions restaurées \([1-9]\d*\), messages \([1-9]\d*\), souvenirs \
 {
     const page = await (await http('/chat/1')).text();
     expect(page.includes('data-feel ') && page.includes('data-chat-mood'), 'la conversation affiche l’humeur et les ressentis');
-    expect(page.includes('data-scene-time ') && page.indexOf('data-scene-time ') < page.indexOf('data-feel '),
-        'le jour et l’heure se règlent juste avant les humeurs');
+    expect(page.includes('data-conversation-pane="options" data-scene-time') && page.includes('data-feel-mood'),
+        'le jour et l’heure sont dans Options, avec un sélecteur nommé pour les humeurs');
     const setScene = (form) => http('/chat/1/scene-time', { method: 'POST', ajax: true, form: { _token: csrf, ...form } });
     const scene = await (await setScene({ scene_day: '2', scene_time: '03:15' })).json();
     expect(scene.ok && scene.scene_day === 2 && scene.scene_time === '03:15', 'le jour et l’heure choisis sont enregistrés');

@@ -4,6 +4,8 @@
  * Prompts sent to the language models stay in the code, in French.
  */
 return [
+    'error.lms.context_model_changed' => 'The model for this conversation changed. Check the setting before trying again.',
+    'error.lms.context_unload_failed' => 'Could not unload {model}.',
     'assist.turn.ready' => 'The profile is ready to review. You can also keep adding details here.',
     'assist.turn.paused' => 'The profile hasn’t progressed in the last few exchanges. You can review it with suggestions for missing fields, add your own details, or resume questions.',
     'assist.ask.name' => 'What is your character’s name?',
@@ -28,7 +30,7 @@ return [
     'flash.chat.model_override_set' => 'This conversation now uses {model}.',
     'flash.chat.model_override_cleared' => 'Back to the persona\'s model.',
     'flash.chat.deleted'          => 'Conversation deleted.',
-    'flash.chat.memory_cleared'   => 'Memory cleared: the next compression will start from scratch.',
+    'flash.chat.memory_cleared'   => 'Summary cleared. The next compression will start from scratch.',
     'flash.chat.summary_saved'    => 'Summary saved.',
     'flash.memory.empty'          => 'The memory is empty.',
     'flash.memory.added'          => 'Memory added.',

@@ -4,6 +4,13 @@
  * Same keys as lang/fr/chat.php (reference).
  */
 return [
+    'chat.sheet.mood' => 'Mood',
+    'chat.sheet.options' => 'Options',
+    'chat.sheet.model' => 'Model',
+    'chat.sheet.autosave' => 'These switches save as soon as you change them.',
+    'chat.memory.context_details' => 'Context details',
+    'chat.memory.clear_confirm' => 'This clears the conversation summary and resets compression. Messages and shared memories stay available.',
+    'chat.model.reload_context' => 'Reload this model',
     'chat.scene.title' => 'Day and time',
     'chat.scene.current' => 'Live',
     'chat.scene.forced' => 'Forced',
@@ -172,10 +179,10 @@ return [
     'chat.memory.stat_unsummarized' => 'unsummarized',
     'chat.memory.stat_compressions' => 'compressions',
     'chat.memory.stat_tokens'       => 'tokens',
-    'chat.memory.summary_label'     => 'Current summary',
+    'chat.memory.summary_label'     => 'Conversation summary',
     'chat.memory.summary_placeholder' => 'Empty for now: it fills in automatically once the conversation gets long.',
-    'chat.memory.clear'             => 'Clear',
-    'chat.memory.compress'          => 'Compress',
+    'chat.memory.clear'             => 'Clear summary',
+    'chat.memory.compress'          => 'Summarize messages',
     'chat.memory.manage'            => 'Manage long-term memories',
 
     // --- shared memories
@@ -183,7 +190,7 @@ return [
     'chat.facts.manage_all'         => 'Manage all',
     'chat.facts.hint'               => 'Apply to every conversation with {name}.',
     'chat.facts.use'                => 'Use these memories in this conversation',
-    'chat.facts.delete'             => 'Delete this memory',
+    'chat.facts.delete'             => 'Delete this shared memory',
     'chat.facts.empty'              => 'No memories yet.',
     'chat.facts.add_placeholder'    => 'Add a memory…',
     'chat.facts.add_label'          => 'New memory',

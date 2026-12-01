@@ -6,9 +6,9 @@ return [
     '_name' => 'Español',
 
     // --- ventana de contexto (modal «¿purgar el modelo?»)
-    'ctx_purge.title'  => 'Ventana del modelo demasiado pequeña',
-    'ctx_purge.hint'   => 'El modelo toma la nueva ventana la próxima vez que se cargue. Sin purgar, mantiene el valor anterior hasta descargarse.',
-    'ctx_purge.purge'  => 'Purgar el modelo',
+    'ctx_purge.title'  => 'Aplicar el nuevo tamaño de contexto',
+    'ctx_purge.hint'   => 'Esta acción descarga todos los modelos que están cargados en LM Studio.',
+    'ctx_purge.purge'  => 'Descargar todos los modelos',
     'ctx_purge.later'  => 'Más tarde',
 
     // --- general

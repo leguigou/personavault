@@ -9,9 +9,9 @@ return [
     '_name' => 'Français',
 
     // --- fenêtre de contexte (modale « purger le modèle ? »)
-    'ctx_purge.title'  => 'Fenêtre du modèle trop petite',
-    'ctx_purge.hint'   => 'Le modèle prend la nouvelle fenêtre au prochain chargement. Sans purge, il garde l’ancienne valeur jusqu’à son déchargement.',
-    'ctx_purge.purge'  => 'Purger le modèle',
+    'ctx_purge.title'  => 'Appliquer la nouvelle taille de contexte',
+    'ctx_purge.hint'   => 'Cette action décharge tous les modèles actuellement chargés dans LM Studio.',
+    'ctx_purge.purge'  => 'Décharger tous les modèles',
     'ctx_purge.later'  => 'Plus tard',
 
     // --- général

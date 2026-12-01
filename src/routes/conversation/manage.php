@@ -148,7 +148,12 @@ if ($action === 'directive' && $method === 'POST') {
 }
 
 if ($action === 'character' && $method === 'POST') {
-    csrf_check();
+    $ajax = ($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '') === 'XMLHttpRequest';
+    if ($ajax) {
+        csrf_check_json();
+    } else {
+        csrf_check();
+    }
     $changes = [];
     if (array_key_exists('fidelity', $_POST) && !feel_persona_minor($persona)) {
         $fidelity = chat_trait_level($_POST['fidelity']);
@@ -170,6 +175,11 @@ if ($action === 'character' && $method === 'POST') {
         $assignments = implode(', ', array_map(static fn (string $field): string => $field . ' = ?', array_keys($changes)));
         db()->prepare('UPDATE conversations SET ' . $assignments . ' WHERE id = ?')
             ->execute([...array_values($changes), $cid]);
+    }
+    if ($ajax) {
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode(['ok' => true, 'message' => t('character.saved')], JSON_UNESCAPED_UNICODE);
+        exit;
     }
     flash('ok', t('character.saved'));
     redirect('/chat/' . $cid);

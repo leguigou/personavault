@@ -5,6 +5,7 @@ import http from 'node:http';
 const port = Number(process.argv[2] || 18235);
 let nextStream = '';
 let modelState = 'loaded';
+let contextFixture = null;
 // assistant de création : fiche de test (personnage existant « Sherlock Holmes »)
 const sherlock = { name: 'Sherlock Holmes', tagline: 'Détective consultant au 221B Baker Street', description: 'Détective génial et excentrique de Londres.',
     tags: ['detective', 'londres'], meta: [{ k: 'Œuvre', v: 'Arthur Conan Doyle' }, { k: 'Âge', v: '35' }, { k: 'Ville', v: 'Londres' }],
@@ -93,17 +94,38 @@ http.createServer(async (req, res) => {
         res.statusCode = 204;
         return res.end();
     }
+    if (req.url === '/test/context-reload') {
+        if (req.method === 'POST') contextFixture = body === 'start' ? { context: 4096, calls: [] } : null;
+        return res.end(JSON.stringify(contextFixture));
+    }
     if (req.method === 'GET' && req.url.endsWith('/models')) {
         if (req.url.startsWith('/api/') && req.headers.authorization !== 'Bearer lms-test-token') {
             res.statusCode = 401;
             return res.end('{}');
         }
         res.setHeader('Content-Type', 'application/json');
+        if (contextFixture && req.url.startsWith('/api/')) {
+            return res.end(JSON.stringify({ models: [
+                { key: 'fake-model', type: 'llm', loaded_instances: contextFixture.context
+                    ? [{ id: 'target-instance', config: { context_length: contextFixture.context } }] : [] },
+                { key: 'other-model', type: 'llm', loaded_instances: [{ id: 'other-instance', config: { context_length: 4096 } }] },
+            ] }));
+        }
         return res.end(JSON.stringify(req.url.includes('/api/')
             ? { models: [{ key: 'fake-model', type: 'llm', loaded_instances: modelState === 'loaded'
                 ? [{ id: 'fake-model', config: { context_length: 8192 } }] : [] }],
                 data: [{ id: 'fake-model', state: modelState, type: 'llm', max_context_length: 8192 }] }
             : { data: [{ id: 'fake-model' }] }));
+    }
+    if (contextFixture && req.method === 'POST' && req.url === '/api/v1/models/unload') {
+        if (req.headers.authorization !== 'Bearer lms-test-token') {
+            res.statusCode = 401;
+            return res.end('{}');
+        }
+        const { instance_id: instance } = JSON.parse(body);
+        contextFixture.calls.push(['unload', instance]);
+        if (instance === 'target-instance') contextFixture.context = 0;
+        return res.end('{}');
     }
     if (req.method === 'POST' && req.url === '/api/v1/models/load') {
         const request = JSON.parse(body);
@@ -118,6 +140,10 @@ http.createServer(async (req, res) => {
         if (request.model !== 'fake-model' || request.context_length < 2048) {
             res.statusCode = 400;
             return res.end('{}');
+        }
+        if (contextFixture) {
+            contextFixture.context = request.context_length;
+            contextFixture.calls.push(['load', request.model, request.context_length]);
         }
         modelState = 'loaded';
         return res.end(JSON.stringify({ instance_id: 'fake-model' }));

@@ -4,6 +4,8 @@
  * fechas, etiquetas. Los prompts enviados a los modelos de lenguaje siguen en el código, en francés.
  */
 return [
+    'error.lms.context_model_changed' => 'El modelo de esta conversación ha cambiado. Revisa el ajuste antes de volver a intentarlo.',
+    'error.lms.context_unload_failed' => 'No se pudo descargar {model}.',
     'assist.turn.ready' => 'La ficha está lista para revisar. También puedes seguir añadiendo detalles aquí.',
     'assist.turn.paused' => 'La ficha no ha avanzado en los últimos intercambios. Puedes revisarla con sugerencias para los campos pendientes, añadir tus propios detalles o retomar las preguntas.',
     'assist.ask.name' => '¿Cómo se llama tu personaje?',
@@ -28,7 +30,7 @@ return [
     'flash.chat.model_override_set' => 'Esta conversación usa ahora {model}.',
     'flash.chat.model_override_cleared' => 'Vuelta al modelo del persona.',
     'flash.chat.deleted'          => 'Conversación eliminada.',
-    'flash.chat.memory_cleared'   => 'Memoria borrada: la próxima compresión empezará desde cero.',
+    'flash.chat.memory_cleared'   => 'Se borró el resumen. La próxima compresión empezará desde cero.',
     'flash.chat.summary_saved'    => 'Resumen guardado.',
     'flash.memory.empty'          => 'El recuerdo está vacío.',
     'flash.memory.added'          => 'Recuerdo añadido.',
