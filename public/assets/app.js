@@ -4395,7 +4395,7 @@
         };
 
         const foot = document.querySelector("[data-chat-foot]");
-        const ringSvgs = document.querySelectorAll("[data-ctx-ring-big] svg");
+        const ringSvgs = document.querySelectorAll("[data-ctx-ring] svg, [data-ctx-ring-big] svg");
         const updateRing = (m) => {
             if (!m) return;
             const c = 2 * Math.PI * 15.5;
@@ -4408,6 +4408,8 @@
                 ? (pct >= 80 ? "#dc2626" : pct >= 50 ? "#b45309" : "#059669")
                 : (pct >= 80 ? "#f87171" : pct >= 50 ? "#fbbf24" : "#34d399");
             const memPct = m.window ? Math.min(100, (Number(m.summary_tokens) || 0) / m.window * 100) : 0;
+            const threshold = m.window && m.trigger_tokens != null
+                ? Math.max(0, Math.min(100, Math.round(m.trigger_tokens / m.window * 100))) : null;
 
             ringSvgs.forEach((svg) => {
                 const fill = svg.querySelector(".ring-fill");
@@ -4422,6 +4424,16 @@
                 const mem = svg.querySelector(".ring-mem");
                 if (mem && memPct > 0) {
                     mem.setAttribute("stroke-dasharray", (cIn * memPct / 100).toFixed(2) + " " + cIn.toFixed(2));
+                }
+                const tick = svg.querySelector(".ring-tick");
+                if (tick && threshold !== null) {
+                    const angle = (threshold / 100 * 2 - .5) * Math.PI;
+                    const x = Math.cos(angle);
+                    const y = Math.sin(angle);
+                    tick.setAttribute("x1", (18 + 17.2 * x).toFixed(2));
+                    tick.setAttribute("y1", (18 + 17.2 * y).toFixed(2));
+                    tick.setAttribute("x2", (18 + 20 * x).toFixed(2));
+                    tick.setAttribute("y2", (18 + 20 * y).toFixed(2));
                 }
             });
 
