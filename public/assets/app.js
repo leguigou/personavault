@@ -7348,7 +7348,12 @@
             const quiet = f.emotion === "neutre" || !(f.intensity > 0);
             moodBtn.disabled = saving;
             moodBtn.style.setProperty("--mood", color);
-            moodBtn.querySelector("[data-mood-label]").textContent = moodSelect.selectedOptions[0]?.textContent || f.label || "";
+            // intensité à 0 : l'humeur s'éteint, on l'annonce avant l'enregistrement (« Neutre »)
+            const neutralOpt = moodSelect.querySelector('option[value="neutre"]');
+            moodBtn.querySelector("[data-mood-label]").textContent = quiet && neutralOpt
+                ? neutralOpt.textContent
+                : moodSelect.selectedOptions[0]?.textContent || f.label || "";
+            if (quiet && neutralOpt) moodBtn.style.setProperty("--mood", neutralOpt.dataset.color || "");
             moodBtn.querySelector("[data-mood-val]").textContent = quiet ? "" : String(f.intensity);
             moodMenu.querySelectorAll("[data-mood-opt]").forEach((o) => o.setAttribute("aria-selected", String(o.dataset.moodOpt === f.emotion)));
             sliders.forEach((slider) => {
