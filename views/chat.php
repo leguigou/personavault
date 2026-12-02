@@ -452,14 +452,34 @@ $questions = chat_opening_questions($conv, $messages, $totalMsgs);
         <section data-sheet-group="conversation" data-conversation-pane="mood" class="sheet-card feel-box" data-feel data-url="/chat/<?= (int) $conv['id'] ?>/feelings"
                  data-token="<?= e($token) ?>" data-gauge-colors="<?= e(json_encode(duo_gauge_colors())) ?>">
             <div class="mem-head"><h3><?= e(t('feel.title')) ?></h3></div>
-            <label class="field">
-                <span><?= e(t('duo.feelings.mood_of', ['name' => (string) $persona['name']])) ?></span>
-                <select class="input" data-feel-mood disabled>
+            <div class="field">
+                <span id="feel-mood-label"><?= e(t('duo.feelings.mood_of', ['name' => (string) $persona['name']])) ?></span>
+                <!-- valeur réelle (lue par le script) ; on choisit dans le menu ci-dessous, aux couleurs du site -->
+                <select data-feel-mood hidden disabled aria-hidden="true" tabindex="-1">
                     <?php foreach (duo_emotions() as $key => $emotion): ?>
                         <option value="<?= e($key) ?>" data-color="<?= e($emotion['color']) ?>"><?= e(duo_emotion_label($key)) ?></option>
                     <?php endforeach; ?>
                 </select>
-            </label>
+                <div class="mood-pick" data-mood-pick>
+                    <button type="button" class="mood-pick-btn" data-mood-btn aria-haspopup="listbox" aria-expanded="false"
+                            aria-labelledby="feel-mood-label" disabled>
+                        <span class="mood-dot" data-mood-dot aria-hidden="true"></span>
+                        <span class="mood-pick-label" data-mood-label></span>
+                        <span class="mood-pick-val" data-mood-val></span>
+                        <svg class="mood-pick-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                    </button>
+                    <div class="mood-menu" role="listbox" aria-labelledby="feel-mood-label" data-mood-menu hidden>
+                        <?php $__tone = null; foreach (duo_emotions() as $key => $emotion): ?>
+                            <?php if ($__tone !== null && $__tone !== $emotion['tone']): ?><span class="mood-sep" aria-hidden="true"></span><?php endif; $__tone = $emotion['tone']; ?>
+                            <button type="button" role="option" class="mood-opt" data-mood-opt="<?= e($key) ?>" style="--mood: <?= e($emotion['color']) ?>" aria-selected="false">
+                                <span class="mood-dot" aria-hidden="true"></span>
+                                <span class="mood-opt-label"><?= e(duo_emotion_label($key)) ?></span>
+                                <svg class="mood-opt-check" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                            </button>
+                        <?php endforeach; ?>
+                    </div>
+                </div>
+            </div>
             <?php
             $feelGauges = ['intensity' => t('duo.gauge.intensity'), 'friendship' => t('duo.gauge.friendship'),
                 'love' => t('duo.gauge.love'), 'anger' => t('duo.gauge.anger')];
