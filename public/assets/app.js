@@ -77,8 +77,31 @@
         const queue = () => { if (!raf) raf = requestAnimationFrame(fit); };
         vv.addEventListener("resize", queue);
         vv.addEventListener("scroll", queue);
+        // la page elle-même ne doit jamais défiler (seule la liste des messages défile) :
+        // si elle a bougé (défilement forcé par le navigateur, clavier refermé, retour sur
+        // l'onglet), on la recale en haut
+        window.addEventListener("scroll", () => { if (window.scrollY !== 0) queue(); }, { passive: true });
+        document.addEventListener("focusout", () => setTimeout(queue, 120));
+        document.addEventListener("visibilitychange", () => { if (!document.hidden) queue(); });
+        window.addEventListener("orientationchange", () => setTimeout(queue, 250));
         fit();
     }
+
+    /* Centre un élément dans la zone qui défile autour de lui, SANS faire défiler la page
+       (scrollIntoView fait aussi défiler le document : en-tête et saisie sortaient de l'écran). */
+    const centerInBox = (el) => {
+        if (!el) return;
+        let box = el.parentElement;
+        while (box && box !== document.body && box !== document.documentElement) {
+            const o = getComputedStyle(box).overflowY;
+            if ((o === "auto" || o === "scroll") && box.scrollHeight > box.clientHeight) break;
+            box = box.parentElement;
+        }
+        if (!box || box === document.body || box === document.documentElement) return;
+        const b = box.getBoundingClientRect();
+        const r = el.getBoundingClientRect();
+        box.scrollTop += r.top - b.top - (b.height - Math.min(r.height, b.height)) / 2;
+    };
 
     /* --------------------------------------------------- traductions
        Textes « js.* » des fichiers lang/, fournis par la page (#pv-i18n).
@@ -3799,7 +3822,7 @@
             const target = scroll.querySelector('[data-msg-id="' + targetMessage + '"]') || scroll.querySelector("[data-source-excerpt]");
             if (target) {
                 stick = false;
-                requestAnimationFrame(() => target.scrollIntoView({ block: "center" }));
+                requestAnimationFrame(() => centerInBox(target));
             }
         }
 
@@ -4178,7 +4201,7 @@
             thread.querySelector(".is-find-current")?.classList.remove("is-find-current");
             const item = target();
             item?.classList.add("is-find-current");
-            (item?.querySelector("mark")?.closest(".msg-bubble") || item)?.scrollIntoView({ block: "center", behavior: "instant" });
+            centerInBox(item?.querySelector("mark")?.closest(".msg-bubble") || item);
         };
         const closeSearch = () => {
             search.hidden = true;
@@ -4359,7 +4382,7 @@
             scroll.querySelector(".is-quote-target")?.classList.remove("is-quote-target");
             target.classList.add("is-quote-target");
             stick = false;
-            target.scrollIntoView({ block: "center", behavior: "instant" });
+            centerInBox(target);
             syncJump();
             highlightTimer = setTimeout(() => target.classList.remove("is-quote-target"), 2200);
         };

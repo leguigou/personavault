@@ -3414,6 +3414,10 @@ html { -webkit-tap-highlight-color: transparent; }
 
 /* chat : la hauteur suit le clavier (iOS ne redimensionne pas 100dvh) */
 .chat-room .page-chat { height: var(--app-h, 100dvh); }
+/* discussion : la page ne défile jamais (seule la liste des messages) ; sinon l'en-tête
+   sort par le haut et un vide apparaît sous la saisie */
+html:has(body.chat-room), body.chat-room { overflow: hidden; overscroll-behavior: none; }
+body.chat-room { height: var(--app-h, 100dvh); }
 html.kb-open .chat-room .chat-composer { padding-bottom: 10px; }
 
 /* chat : l'avatar reste à côté des longues bulles (le retour à la ligne
