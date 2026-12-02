@@ -7322,6 +7322,8 @@
         const head = document.querySelector(".chat-head");
         const moodSelect = feel.querySelector("[data-feel-mood]");
         const sliders = [...feel.querySelectorAll("[data-feel-slider]")];
+        const moodBtn = feel.querySelector("[data-mood-btn]");
+        const moodMenu = feel.querySelector("[data-mood-menu]");
         const confirm = feel.querySelector("[data-feel-confirm]");
         const draftStatus = feel.querySelector("[data-feel-draft]");
         const draft = {};
@@ -7342,6 +7344,13 @@
             moodSelect.value = f.emotion;
             moodSelect.disabled = saving;
             const color = moodSelect.selectedOptions[0]?.dataset.color || f.color;
+            // menu des humeurs : humeur choisie, sa couleur et son intensité, visibles sans l'ouvrir
+            const quiet = f.emotion === "neutre" || !(f.intensity > 0);
+            moodBtn.disabled = saving;
+            moodBtn.style.setProperty("--mood", color);
+            moodBtn.querySelector("[data-mood-label]").textContent = moodSelect.selectedOptions[0]?.textContent || f.label || "";
+            moodBtn.querySelector("[data-mood-val]").textContent = quiet ? "" : String(f.intensity);
+            moodMenu.querySelectorAll("[data-mood-opt]").forEach((o) => o.setAttribute("aria-selected", String(o.dataset.moodOpt === f.emotion)));
             sliders.forEach((slider) => {
                 const k = slider.dataset.feelSlider;
                 const g = slider.closest("[data-feel-gauge]");
@@ -7451,6 +7460,38 @@
             stage(slider.dataset.feelSlider, Number(slider.value));
             paintPanel();
         }));
+        // menu des humeurs (remplace la liste du téléphone, qui ne suivait pas le style du site)
+        const moodOpen = (open) => {
+            moodMenu.hidden = !open;
+            moodBtn.setAttribute("aria-expanded", String(open));
+            if (open) {
+                const cur = moodMenu.querySelector('[aria-selected="true"]') || moodMenu.querySelector("[data-mood-opt]");
+                centerInBox(cur);
+                cur?.focus({ preventScroll: true });
+            }
+        };
+        moodBtn.addEventListener("click", () => moodOpen(moodMenu.hidden));
+        moodMenu.addEventListener("click", (e) => {
+            const opt = e.target.closest("[data-mood-opt]");
+            if (!opt) return;
+            moodOpen(false);
+            moodBtn.focus({ preventScroll: true });
+            if (moodSelect.value === opt.dataset.moodOpt) return;
+            moodSelect.value = opt.dataset.moodOpt;
+            moodSelect.dispatchEvent(new Event("change"));
+        });
+        moodMenu.addEventListener("keydown", (e) => {
+            const opts = [...moodMenu.querySelectorAll("[data-mood-opt]")];
+            const i = opts.indexOf(document.activeElement);
+            if (e.key === "Escape") { e.preventDefault(); moodOpen(false); moodBtn.focus(); }
+            else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+                e.preventDefault();
+                opts[Math.max(0, Math.min(opts.length - 1, i + (e.key === "ArrowDown" ? 1 : -1)))]?.focus();
+            }
+        });
+        document.addEventListener("pointerdown", (e) => {
+            if (!moodMenu.hidden && !e.target.closest("[data-mood-pick]")) moodOpen(false);
+        });
         moodSelect.addEventListener("change", () => {
             const emotion = moodSelect.value;
             const intensity = draft.intensity ?? fstate.feelings.intensity;
