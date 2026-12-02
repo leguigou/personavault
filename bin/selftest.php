@@ -743,6 +743,13 @@ try {
     feel_set($cidM, $personaM, ['friendship' => '75', 'anger' => '85']);
     $check(!feel_due($cidM) && feel_get($cidM, $personaM)['friendship'] === 75,
         'humeur : après un réglage à la main, l’analyse attend de nouvelles réponses au lieu de le défaire');
+    feel_set($cidM, $personaM, ['anger' => '0']);
+    $check(feel_get($cidM, $personaM)['anger'] === 0, 'humeur : la colère réglée à 0 est gardée');
+    feel_set($cidM, $personaM, ['anger' => '85']);
+    feel_set($cidM, $personaM, ['emotion' => 'colere']);
+    $check(feel_get($cidM, $personaM)['intensity'] === 60, 'humeur : une humeur choisie sans intensité est nette (60)');
+    feel_set($cidM, $personaM, ['intensity' => '0']);
+    $check(feel_get($cidM, $personaM)['intensity'] === 0, 'humeur : une intensité réglée à 0 est gardée (pas remise à 60)');
     $ctx = feel_context($cidM, $personaM);
     $check(str_contains($ctx, 'colère') && !str_contains($ctx, 'Ce qui l\'explique'), 'humeur : « Réglé par vous » n’est pas donné comme cause');
     feel_save($cidM, ['reason' => 'Guillaume s’est moqué de son métier']);

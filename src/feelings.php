@@ -211,7 +211,9 @@ function feel_set(int $cid, array $persona, array $values): string
     $emotion = isset($values['emotion']) ? strtolower(trim((string) $values['emotion'])) : $f['emotion'];
     $intensity = isset($values['intensity']) && is_numeric($values['intensity']) ? max(0, min(100, (int) $values['intensity'])) : $f['intensity'];
     if (isset(duo_emotions()[$emotion]) && ($emotion !== $f['emotion'] || $intensity !== $f['intensity'])) {
-        if ($emotion !== 'neutre' && $intensity === 0) {
+        // une humeur choisie sans intensité : nette par défaut ; une intensité mise à 0
+        // à la main est gardée (l'humeur retombe à neutre)
+        if ($emotion !== 'neutre' && $intensity === 0 && !isset($values['intensity'])) {
             $intensity = 60;
         }
         $fields += ['emotion' => $emotion, 'mood' => $emotion === $f['emotion'] ? $f['mood'] : '', 'intensity' => $intensity, 'mood_at' => time()];
