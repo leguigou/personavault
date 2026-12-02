@@ -260,8 +260,8 @@ function duo_feelings_set(array $s, int $who, array $values): string
     $emotion = isset($values['emotion']) ? strtolower(trim((string) $values['emotion'])) : $mood['emotion'];
     $intensity = isset($values['intensity']) && is_numeric($values['intensity']) ? max(0, min(100, (int) $values['intensity'])) : $mood['intensity'];
     if (isset(duo_emotions()[$emotion]) && ($emotion !== $mood['emotion'] || $intensity !== $mood['intensity'])) {
-        if ($emotion !== 'neutre' && $intensity === 0) {
-            $intensity = 60; // une humeur choisie sans intensité : nette par défaut
+        if ($emotion !== 'neutre' && $intensity === 0 && !isset($values['intensity'])) {
+            $intensity = 60; // une humeur choisie sans intensité : nette par défaut (un 0 réglé à la main est gardé)
         }
         duo_mood_save($pid, $emotion === $mood['emotion'] ? $mood['mood'] : '', $intensity, 'neutre', $emotion);
         $changes[] = t('duo.adjust.mood', ['mood' => duo_emotion_label($emotion), 'n' => $intensity]);
