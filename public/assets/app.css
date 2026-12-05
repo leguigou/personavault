@@ -5758,7 +5758,7 @@ form:not(.is-dirty) .save-revert { display: none; }
    (en-tête, fil, saisie), sans toucher au panneau des réglages.
    ================================================================= */
 [data-chat-theme="jardin"] {
-    --th-bg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' fill='none' stroke='%232f7d4f' stroke-opacity='.17' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M22 40c10-14 26-14 32-2-10 12-24 12-32 2Zm0 0 32-2'/%3E%3Cpath d='m118 18 4 9 10 1-7 7 2 10-9-5-9 5 2-10-7-7 10-1Z'/%3E%3Cpath d='M92 96c-6-8-18-3-14 6 3 6 14 12 14 12s11-6 14-12c4-9-8-14-14-6Z'/%3E%3Ccircle cx='34' cy='118' r='9'/%3E%3Ccircle cx='34' cy='118' r='3'/%3E%3Cpath d='M138 116v14m-7-7h14M62 70v8m-4-4h8M128 70c4-6 12-6 14 0'/%3E%3Cpath d='M64 140c4-8 12-8 16 0s12 8 16 0'/%3E%3C/svg%3E") 0 0 / 160px 160px, linear-gradient(160deg, #cdeec0 0%, #e8f5c8 55%, #d6efb8 100%);
+    --th-bg: url("/assets/theme-jardin.webp") center / cover no-repeat, linear-gradient(180deg, #45e9bb 0%, #8ff0b4 50%, #d6fab0 100%);
     --th-in: #ffffff; --th-in-text: #1b2a1f; --th-in-border: transparent; --th-in-shadow: 0 1px 1.5px rgba(30, 60, 30, .18);
     --th-out: #dff7c8; --th-out-text: #16301b; --th-tail: 1; --th-radius: 16px;
 }
@@ -5830,6 +5830,23 @@ form:not(.is-dirty) .save-revert { display: none; }
     right: -7px; clip-path: path("M0 0 C0 8 4 12 10 14 L0 14 Z");
 }
 .chat-main[data-chat-theme="nuit"] .msg-user .msg-bubble:last-of-type .bubble:not([hidden])::before { background: #2bb6c9; }
+
+/* avatar du persona : rond, au pied du dernier message (thèmes à queue), comme une signature */
+.chat-main:is([data-chat-theme="jardin"], [data-chat-theme="bleu"], [data-chat-theme="nuit"]) .msg-bot { align-items: flex-end; }
+.chat-main:is([data-chat-theme="jardin"], [data-chat-theme="bleu"], [data-chat-theme="nuit"]) .msg-bot .msg-avatar {
+    width: 32px; height: 32px; border-radius: 50%; margin: 0;
+}
+.chat-main:is([data-chat-theme="jardin"], [data-chat-theme="bleu"], [data-chat-theme="nuit"]) .msg-bot > .bubbles { max-width: calc(100% - 40px); }
+/* plusieurs messages d'affilée : l'avatar n'apparaît qu'au dernier */
+.chat-main:is([data-chat-theme="jardin"], [data-chat-theme="bleu"], [data-chat-theme="nuit"]) .msg-bot:has(+ .msg-bot) .msg-avatar { visibility: hidden; }
+/* papier : petite photo carrée bordée, légèrement inclinée */
+.chat-main[data-chat-theme="papier"] .msg-bot .msg-avatar {
+    width: 34px; height: 34px; border-radius: 3px; border: 2px solid #fffaf0; margin-top: 1px;
+    box-shadow: 0 1px 3px rgba(80, 60, 20, .3); transform: rotate(-4deg);
+}
+.chat-main[data-chat-theme="papier"] .msg-bot > .bubbles { max-width: calc(100% - 44px); }
+/* épuré : simple pastille ronde, discrète */
+.chat-main[data-chat-theme="epure"] .msg-bot .msg-avatar { width: 22px; height: 22px; border-radius: 50%; margin-top: 2px; }
 
 /* épuré : le persona sans bulle, vos messages soulignés d'un trait */
 .chat-main[data-chat-theme="epure"] .msg-bot .bubble { padding-left: 2px; padding-right: 2px; }
