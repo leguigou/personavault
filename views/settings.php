@@ -940,6 +940,22 @@ $klipyHasKey = $keyPreviews['klipy'] !== '';
             </div>
         </div>
 
+        <div class="field">
+            <span><?= e(t('settings.look.chat_theme')) ?></span>
+            <div class="sel" data-sel>
+                <button type="button" class="sel-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="<?= e(t('settings.look.chat_theme')) ?>">
+                    <span class="sel-value"></span>
+                    <svg class="sel-caret" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                </button>
+                <select name="ui_chat_theme" class="sel-native">
+                    <?php $__ct = chat_theme_clean(setting('ui_chat_theme', '')); foreach (chat_theme_labels() as $val => $label): ?>
+                        <option value="<?= e($val) ?>" <?= $__ct === $val ? 'selected' : '' ?>><?= e($label) ?></option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+            <small><?= e(t('settings.look.chat_theme_help')) ?></small>
+        </div>
+
         <div class="row2">
             <div class="field">
                 <span><?= e(t('settings.look.density')) ?></span>

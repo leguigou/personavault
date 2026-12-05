@@ -153,6 +153,14 @@ try {
     $check(chat_llm_config_for(chat_with_persona(['model_override' => '', 'model' => 'ancien'], $mp))['model'] === 'modele-persona', 'sinon le modèle du persona');
     $check(chat_llm_config_for(chat_with_persona(['model_override' => '', 'model' => 'ancien'], ['model' => '', 'directive' => '']))['model'] === 'modele-global', 'sinon le modèle global (pas l\'ancien modèle utilisé)');
 
+    echo "Thème d'une conversation\n";
+    set_setting('ui_chat_theme', 'nuit');
+    $check(chat_theme_for(['theme' => 'jardin']) === 'jardin' && chat_theme_for(['theme' => '']) === 'nuit'
+        && chat_theme_for(['theme' => 'inconnu']) === 'nuit', 'thème propre prioritaire, sinon celui des Réglages');
+    set_setting('ui_chat_theme', '<script>');
+    $check(chat_theme_for([]) === '' && chat_theme_clean(['x']) === '', 'thème inconnu ignoré');
+    set_setting('ui_chat_theme', '');
+
     echo "Données\n";
     db()->prepare("INSERT INTO personas (slug, name, tagline, avatar, tags, meta, model) VALUES ('lisa', 'Lisa', 'Accroche', ?, ?, ?, 'qwen')")
         ->execute([$photo1, json_encode(['brune', 'paris']), json_encode([['k' => 'Âge', 'v' => '29']])]);

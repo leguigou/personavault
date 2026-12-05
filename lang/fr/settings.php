@@ -498,4 +498,6 @@ return [
     'settings.expert.label' => 'Mode expert',
     'settings.expert.help' => 'Affiche aussi les réglages techniques.',
     'settings.expert.detail' => 'Réflexion et résumés, titres, mémoire de LM Studio, prompts internes, journal des échanges.',
+    'settings.look.chat_theme' => 'Thème des discussions',
+    'settings.look.chat_theme_help' => 'Thème par défaut. Chaque discussion peut avoir le sien (réglages de la discussion › Thème).',
 ];

@@ -262,6 +262,9 @@ if ($path === '/settings/ui' && $method === 'POST') {
 
     set_setting('ui_font_size', (string) $font);
     set_setting('ui_bubble_style', $bubble);
+    if (isset($_POST['ui_chat_theme'])) {
+        set_setting('ui_chat_theme', chat_theme_clean($_POST['ui_chat_theme']));
+    }
     set_setting('ui_density', $density);
     set_setting('ui_width', $width);
     $tabbar = (string) ($_POST['ui_tabbar'] ?? 'float');

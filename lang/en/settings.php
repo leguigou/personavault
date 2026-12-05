@@ -495,4 +495,6 @@ return [
     'settings.expert.label' => 'Expert mode',
     'settings.expert.help' => 'Also shows technical settings.',
     'settings.expert.detail' => 'Reasoning and summaries, titles, LM Studio memory, internal prompts, exchange log.',
+    'settings.look.chat_theme' => 'Chat theme',
+    'settings.look.chat_theme_help' => 'Default theme. Each chat can have its own (chat settings › Theme).',
 ];

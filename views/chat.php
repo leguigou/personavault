@@ -38,7 +38,7 @@ $questions = chat_opening_questions($conv, $messages, $totalMsgs);
         <?php endforeach; ?>
     </aside>
 
-    <section class="chat-main" id="chat" data-chat
+    <section class="chat-main" id="chat" data-chat data-chat-theme="<?= e(chat_theme_for($conv)) ?>"
              data-conversation-id="<?= (int) $conv['id'] ?>"
              data-memory-persona="<?= e(chat_first_name((string) $persona['name'])) ?>"
              <?php if ($targetMessage > 0): ?>data-target-message="<?= $targetMessage ?>"<?php endif; ?>
@@ -640,6 +640,36 @@ $questions = chat_opening_questions($conv, $messages, $totalMsgs);
                     <small><?= e(t('character.remorse_help')) ?></small>
                 </div>
                 <div class="form-actions">
+                    <button class="btn btn-primary btn-sm" type="submit"><?= e(t('chat.sheet.save')) ?></button>
+                </div>
+            </form>
+        </section>
+
+        <!-- thème d'affichage : fond, bulles et couleurs de cette discussion -->
+        <section class="sheet-card sheet-settings-group" data-sheet-group="conversation" data-conversation-pane="options">
+            <div class="mem-head"><h3><?= e(t('chat.theme.title')) ?></h3></div>
+            <p class="hint"><?= e(t('chat.theme.help')) ?></p>
+            <?php
+            $__ownTheme = chat_theme_clean($conv['theme'] ?? '');
+            $__globalTheme = chat_theme_clean(setting('ui_chat_theme', ''));
+            $__themeLabels = chat_theme_labels();
+            ?>
+            <form method="post" action="/chat/<?= (int) $conv['id'] ?>/theme" class="theme-picker" data-theme-form>
+                <input type="hidden" name="_token" value="<?= e($token) ?>">
+                <div class="theme-grid" role="radiogroup" aria-label="<?= e(t('chat.theme.title')) ?>">
+                    <?php foreach (['' => $__globalTheme] + array_combine(CHAT_THEMES, CHAT_THEMES) as $__val => $__shown): ?>
+                        <label class="theme-card">
+                            <input type="radio" name="theme" value="<?= e((string) $__val) ?>" <?= $__ownTheme === (string) $__val ? 'checked' : '' ?>>
+                            <span class="theme-mini" data-chat-theme="<?= e((string) $__shown) ?>" aria-hidden="true">
+                                <i class="tm-in"></i><i class="tm-out"></i><i class="tm-in tm-short"></i>
+                            </span>
+                            <span class="theme-name"><?= e($__val === ''
+                                ? t('chat.theme.default', ['name' => $__themeLabels[$__globalTheme]])
+                                : $__themeLabels[$__val]) ?></span>
+                        </label>
+                    <?php endforeach; ?>
+                </div>
+                <div class="form-actions" data-autosave-fallback>
                     <button class="btn btn-primary btn-sm" type="submit"><?= e(t('chat.sheet.save')) ?></button>
                 </div>
             </form>

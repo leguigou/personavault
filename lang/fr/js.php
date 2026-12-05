@@ -354,4 +354,5 @@ return [
     'js.chat.unsent_edit' => 'Modifier',
     'js.chat.unsent_online' => 'Connexion revenue : envoi des messages en attente.',
     'js.chat.unsent_notice' => 'Pas de connexion : le message est gardé. Touchez « Réessayer », ou il partira tout seul au retour du réseau.',
+    'js.chat.theme_saved' => 'Thème enregistré',
 ];

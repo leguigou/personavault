@@ -235,4 +235,13 @@ return [
     'chat.plus.sticker_text' => 'Un sticker, por favor',
     'chat.plus.godmode' => 'Indicación puntual (Godmode)',
     'chat.plus.godmode_hint' => 'Una indicación prioritaria para la próxima respuesta',
+    'chat.theme.title' => 'Tema de la conversación',
+    'chat.theme.help' => 'Fondo, burbujas y colores solo de esta conversación. Se aplica al momento.',
+    'chat.theme.app' => 'Estilo de la app',
+    'chat.theme.default' => 'Por defecto ({name})',
+    'chat.theme.name.jardin' => 'Jardín',
+    'chat.theme.name.bleu' => 'Burbujas azules',
+    'chat.theme.name.papier' => 'Papel',
+    'chat.theme.name.nuit' => 'Noche estrellada',
+    'chat.theme.name.epure' => 'Minimalista',
 ];
