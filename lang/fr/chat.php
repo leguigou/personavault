@@ -236,4 +236,13 @@ return [
     'chat.plus.sticker_text' => 'Envoie-moi un sticker',
     'chat.plus.godmode' => 'Consigne ponctuelle (Godmode)',
     'chat.plus.godmode_hint' => 'Une indication prioritaire pour la prochaine réponse',
+    'chat.theme.title' => 'Thème de la discussion',
+    'chat.theme.help' => 'Fond, bulles et couleurs de cette discussion seulement. Appliqué tout de suite.',
+    'chat.theme.app' => 'Style de l’appli',
+    'chat.theme.default' => 'Par défaut ({name})',
+    'chat.theme.name.jardin' => 'Jardin',
+    'chat.theme.name.bleu' => 'Bulles bleues',
+    'chat.theme.name.papier' => 'Papier',
+    'chat.theme.name.nuit' => 'Nuit étoilée',
+    'chat.theme.name.epure' => 'Épuré',
 ];

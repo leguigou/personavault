@@ -235,4 +235,13 @@ return [
     'chat.plus.sticker_text' => 'Send me a sticker',
     'chat.plus.godmode' => 'One-off instruction (Godmode)',
     'chat.plus.godmode_hint' => 'A priority hint for the next reply',
+    'chat.theme.title' => 'Chat theme',
+    'chat.theme.help' => 'Background, bubbles and colours for this chat only. Applied right away.',
+    'chat.theme.app' => 'App style',
+    'chat.theme.default' => 'Default ({name})',
+    'chat.theme.name.jardin' => 'Garden',
+    'chat.theme.name.bleu' => 'Blue bubbles',
+    'chat.theme.name.papier' => 'Paper',
+    'chat.theme.name.nuit' => 'Starry night',
+    'chat.theme.name.epure' => 'Minimal',
 ];

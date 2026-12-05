@@ -496,4 +496,6 @@ return [
     'settings.expert.label' => 'Modo experto',
     'settings.expert.help' => 'Muestra también los ajustes técnicos.',
     'settings.expert.detail' => 'Razonamiento y resúmenes, títulos, memoria de LM Studio, prompts internos, registro.',
+    'settings.look.chat_theme' => 'Tema de las conversaciones',
+    'settings.look.chat_theme_help' => 'Tema por defecto. Cada conversación puede tener el suyo (ajustes de la conversación › Tema).',
 ];

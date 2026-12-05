@@ -108,6 +108,22 @@ if ($action === 'pin' && $method === 'POST') {
     redirect('/chat');
 }
 
+/* --- thème d'affichage de la conversation ('' = celui des Réglages › Apparence) --- */
+if ($action === 'theme' && $method === 'POST') {
+    $ajax = ($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '') === 'XMLHttpRequest';
+    $ajax ? csrf_check_json() : csrf_check();
+    $theme = chat_theme_clean($_POST['theme'] ?? '');
+    // sans toucher à updated_at : changer l'apparence ne remonte pas la conversation dans la liste
+    db()->prepare('UPDATE conversations SET theme = ? WHERE id = ?')->execute([$theme, $cid]);
+    if ($ajax) {
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode(['ok' => true, 'theme' => chat_theme_for(['theme' => $theme]), 'message' => t('flash.chat.toggles_saved')], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+    flash('ok', t('flash.chat.toggles_saved'));
+    redirect('/chat/' . $cid);
+}
+
 /* --- options propres à la conversation (mémoire / relances / épinglage) --- */
 if ($action === 'toggles' && $method === 'POST') {
     csrf_check();

@@ -486,6 +486,33 @@
         });
     });
 
+    /* thème de la discussion : appliqué tout de suite, enregistré en arrière-plan */
+    document.querySelectorAll("[data-theme-form]").forEach((form) => {
+        form.querySelector("[data-autosave-fallback]")?.setAttribute("hidden", "");
+        const chatEl = document.getElementById("chat");
+        let saved = form.querySelector("input[name=theme]:checked")?.value ?? "";
+        form.addEventListener("change", async (e) => {
+            const input = e.target;
+            if (!(input instanceof HTMLInputElement) || input.name !== "theme") return;
+            const preview = input.closest(".theme-card")?.querySelector(".theme-mini")?.dataset.chatTheme ?? "";
+            const before = chatEl?.dataset.chatTheme ?? "";
+            if (chatEl) chatEl.dataset.chatTheme = preview;
+            try {
+                const r = await fetch(form.action, { method: "POST", body: new FormData(form), headers: { "X-Requested-With": "XMLHttpRequest" } });
+                const d = await r.json().catch(() => ({ ok: false }));
+                if (!r.ok || !d.ok) throw new Error(d.error || "");
+                saved = input.value;
+                if (chatEl) chatEl.dataset.chatTheme = d.theme ?? preview;
+                toast(tr("chat.theme_saved"));
+            } catch (err) {
+                if (chatEl) chatEl.dataset.chatTheme = before;
+                const back = [...form.querySelectorAll("input[name=theme]")].find((i) => i.value === saved);
+                if (back) back.checked = true;
+                toast(tr("chat.toggle_failed"), true);
+            }
+        });
+    });
+
     document.querySelectorAll("[data-klipy-settings]").forEach((form) => {
         const inherit = form.elements.inherit;
         form.querySelectorAll('[name="klipy_formats[]"]').forEach((format) => {

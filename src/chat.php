@@ -2816,3 +2816,35 @@ function reply_version_register(int $cid, int $userMsgId, int $msgId): void
         ->execute([$cid, $userMsgId, $m['content'], $m['model'], $m['split_points'], $m['klipy_url']]);
     db()->prepare('UPDATE messages SET version_id = ? WHERE id = ?')->execute([(int) db()->lastInsertId(), $msgId]);
 }
+
+/* ---------------------------------------------------------------- thèmes des discussions
+ * Fond, bulles et couleurs de la zone de discussion, choisis par conversation (réglages de la
+ * discussion) ; '' suit le thème par défaut des Réglages › Apparence (ui_chat_theme). */
+const CHAT_THEMES = ['jardin', 'bleu', 'papier', 'nuit', 'epure'];
+
+/** Thème valide ('' si inconnu). */
+function chat_theme_clean(mixed $theme): string
+{
+    $theme = is_scalar($theme) ? (string) $theme : '';
+    return in_array($theme, CHAT_THEMES, true) ? $theme : '';
+}
+
+/** Libellés des thèmes, '' = style de l'appli. @return array<string, string> */
+function chat_theme_labels(): array
+{
+    return [
+        ''       => t('chat.theme.app'),
+        'jardin' => t('chat.theme.name.jardin'),
+        'bleu'   => t('chat.theme.name.bleu'),
+        'papier' => t('chat.theme.name.papier'),
+        'nuit'   => t('chat.theme.name.nuit'),
+        'epure'  => t('chat.theme.name.epure'),
+    ];
+}
+
+/** Thème affiché pour une conversation : le sien, sinon celui des Réglages. */
+function chat_theme_for(array $conv): string
+{
+    $own = chat_theme_clean($conv['theme'] ?? '');
+    return $own !== '' ? $own : chat_theme_clean(setting('ui_chat_theme', ''));
+}
