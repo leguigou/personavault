@@ -6058,8 +6058,10 @@
         let controller = null;
         let activeTurn = "";
 
+        // pendant une réponse, seul « Arrêter » reste : on attend la fin pour répondre
         const setStreaming = (on) => {
             stopBtn.hidden = !on;
+            sendBtn.hidden = on;
             stopBtn.disabled = !activeTurn;
         };
 
@@ -6254,6 +6256,7 @@
         });
 
         const queueMessage = () => {
+            if (!stopBtn.hidden) return; // réponse en cours : le texte reste en brouillon
             const text = input.value.trim();
             if (text === "" && !pendingFile) return;
             const attachment = pendingFile ? { file: pendingFile, shrink: pendingShrink } : null;
