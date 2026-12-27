@@ -5,14 +5,21 @@ declare(strict_types=1);
  * Messages spontanés (bin/followup.php) : quel genre de message le persona envoie.
  *
  * Sans indication, le modèle prolonge le dernier sujet. Chaque réveil reçoit donc un type
- * imposé, choisi au hasard (avec des poids) parmi ceux qui n'ont pas servi aux 3 derniers
+ * imposé, choisi au hasard (avec des poids) parmi ceux qui n'ont pas servi aux 4 derniers
  * réveils de la conversation : prendre des nouvelles de l'utilisateur à partir d'un souvenir
- * sur lui, une anecdote de sa journée, un souvenir partagé, une proposition, son humeur,
- * une découverte, ou plus rarement un rebond sur le dernier sujet (le seul type où le
- * « dernier sujet » est rappelé).
+ * sur lui, une anecdote de sa journée, un imprévu, un souvenir partagé, une proposition,
+ * une demande d'avis, son humeur, une découverte, une question inattendue, ou plus rarement
+ * un rebond sur le dernier sujet (le seul type où le « dernier sujet » est rappelé).
+ *
+ * Contre les messages creux (« je pense à toi », « tu me manques ») : la consigne exige un
+ * fait précis, les débuts des derniers messages spontanés sont interdits, et un message
+ * qui reste une formule d'affection vide est réécrit une fois (followup_is_hollow).
  */
 
-const FOLLOWUP_MEMORY = 3; // types récents à éviter
+const FOLLOWUP_MEMORY = 4; // types récents à éviter
+
+/** Formules d'affection qui, seules, font un message creux. */
+const FOLLOWUP_HOLLOW_RX = '/\b(je\s+(pense|pensais|repensais|repense)\s+(fort\s+)?(à|a)\s+toi|tu\s+me\s+manques?|tu\s+m[\'’]as\s+manqué|(petit|un)\s+signe\s+de\s+vie|petit\s+coucou|(je\s+)?voulais\s+(juste\s+)?(te\s+dire\s+coucou|prendre\s+de\s+tes\s+nouvelles)|j[\'’]avais\s+envie\s+de\s+te\s+parler)\b/iu';
 
 /**
  * Types de réveil : poids du tirage et consigne (« {fact} », « {date} » remplacés).
@@ -26,17 +33,27 @@ function followup_kinds(): array
                 . "Pose une question naturelle, comme quelqu'un qui s'en souvient, sans recopier la phrase."],
         'anecdote'    => ['weight' => 3, 'needs' => '',
             'text' => 'Cette fois, raconte un petit moment de ta journée, cohérent avec ta fiche (ton métier, ton quotidien, '
-                . 'ton entourage) : un détail concret, pas une généralité.'],
+                . 'ton entourage) : un détail concret, pas une généralité, et ce que ça t\'a fait.'],
+        'imprevu'     => ['weight' => 2, 'needs' => '',
+            'text' => 'Cette fois, raconte un petit imprévu qui vient de t\'arriver (un contretemps, une rencontre, une gaffe, '
+                . 'une bonne surprise), cohérent avec ta fiche et ton emploi du temps, avec ta réaction sur le vif.'],
         'souvenir'    => ['weight' => 2, 'needs' => 'story',
-            'text' => 'Cette fois, évoque ce moment de votre histoire, comme une pensée qui te revient : « {fact} ».'],
+            'text' => 'Cette fois, évoque ce moment de votre histoire : « {fact} ». Dis ce qui te l\'a rappelé aujourd\'hui '
+                . '(un lieu, un objet, une chanson, quelqu\'un), sans recopier la phrase.'],
         'proposition' => ['weight' => 2, 'needs' => '',
-            'text' => 'Cette fois, propose quelque chose : une sortie, une activité, un projet ou un petit jeu, '
-                . "en lien avec ce que tu sais de lui ou d'elle."],
-        'humeur'      => ['weight' => 2, 'needs' => '',
-            'text' => 'Cette fois, partage ton humeur du moment et ce qui la provoque, en une phrase sincère.'],
+            'text' => 'Cette fois, propose quelque chose de précis : une sortie, une activité, un projet ou un petit jeu, '
+                . "en lien avec ce que tu sais de lui ou d'elle, avec un détail concret (quand, où, pourquoi)."],
+        'avis'        => ['weight' => 2, 'needs' => '',
+            'text' => 'Cette fois, demande-lui son avis ou un conseil sur un choix concret que tu dois faire en ce moment '
+                . '(cohérent avec ta fiche), en expliquant en une phrase ce qui te fait hésiter.'],
+        'humeur'      => ['weight' => 1, 'needs' => '',
+            'text' => 'Cette fois, partage ton humeur du moment et surtout ce qui la provoque (un fait précis), en une phrase sincère.'],
         'decouverte'  => ['weight' => 2, 'needs' => '',
-            'text' => "Cette fois, partage une découverte qui t'a fait penser à lui ou à elle : une chanson, un lieu, "
-                . "un film, une photo que tu viens de prendre, une info."],
+            'text' => 'Cette fois, partage une découverte précise : une chanson, un lieu, un film, une photo que tu viens de prendre, '
+                . 'une info. Nomme-la et dis ce qui t\'a plu ou étonné, et pourquoi tu voulais la lui montrer à lui ou à elle.'],
+        'question'    => ['weight' => 1, 'needs' => '',
+            'text' => 'Cette fois, pose-lui une question inattendue et légère sur un sujet que vous n\'avez pas encore abordé '
+                . '(un goût, un souvenir d\'enfance, un « tu préfères… »), amenée par ce que tu es en train de faire.'],
         'rebond'      => ['weight' => 1, 'needs' => '',
             'text' => 'Cette fois, reviens sur le dernier sujet de votre conversation, avec une idée ou une question nouvelle.'],
     ];
@@ -206,7 +223,7 @@ function followup_send(array $conv, array $persona, array $history, int $gap, ar
         $res = llm_request($messages, $cfg, [
             'purpose'          => 'followup',
             'temperature'      => max(0.7, (float) ($conv['temperature'] ?? 0.85)),
-            'max_tokens'       => $pick['kind'] === 'attention' ? 90 : 140,
+            'max_tokens'       => $pick['kind'] === 'attention' ? 120 : 200,
             'timeout'          => 120,
             'reasoning_effort' => setting('chat_reasoning_effort', 'none'),
         ]);
@@ -220,8 +237,31 @@ function followup_send(array $conv, array $persona, array $history, int $gap, ar
         $out['error'] = 'réponse vide';
         return $out;
     }
-    if (mb_strlen($text) > 320) {
-        $text = mb_substr($text, 0, 320) . '…';
+    // formule d'affection sans contenu, ou redite d'un message spontané récent : une réécriture
+    if (followup_is_hollow($text, followup_recent($cid, 5))) {
+        try {
+            $retry = llm_request([...$messages,
+                ['role' => 'assistant', 'content' => $text],
+                ['role' => 'user', 'content' => '[Ce brouillon est trop vague ou répète un message précédent. '
+                    . 'Réécris-le autrement : un fait précis (ce qui t\'arrive, ce que tu vois, ce que tu sais de lui ou d\'elle) '
+                    . 'et pourquoi tu as envie de le lui dire, sans « je pense à toi », « tu me manques » ni « coucou ».]'],
+            ], $cfg, [
+                'purpose'          => 'followup',
+                'temperature'      => min(1.2, max(0.7, (float) ($conv['temperature'] ?? 0.85)) + 0.15),
+                'max_tokens'       => $pick['kind'] === 'attention' ? 120 : 200,
+                'timeout'          => 120,
+                'reasoning_effort' => setting('chat_reasoning_effort', 'none'),
+            ]);
+            $better = trim(chat_strip_context((string) $retry['content']));
+            if ($better !== '') {
+                [$text, $res] = [$better, $retry];
+            }
+        } catch (Throwable) {
+            // le premier jet reste utilisable
+        }
+    }
+    if (mb_strlen($text) > 480) {
+        $text = mb_substr($text, 0, 480) . '…';
     }
     $out['text'] = $text;
     if ($dry) {
@@ -278,29 +318,67 @@ function followup_send(array $conv, array $persona, array $history, int $gap, ar
     return $out;
 }
 
-/**
- * Rappel des dernières relances de la conversation, pour que la suivante ne les répète pas
- * ('' s'il n'y en a pas encore).
- */
-function followup_no_repeat(int $cid): string
+/** Derniers messages spontanés de la conversation, du plus récent au plus ancien. */
+function followup_recent(int $cid, int $limit = 3): array
 {
     $stmt = db()->prepare("SELECT content FROM messages WHERE conversation_id = ? AND role = 'assistant' AND spontaneous = 1
-                           ORDER BY id DESC LIMIT 3");
+                           ORDER BY id DESC LIMIT " . max(1, $limit));
     $stmt->execute([$cid]);
-    $previous = [];
+    $out = [];
     foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) as $content) {
         $content = trim(preg_replace('/\s+/u', ' ', (string) $content) ?? '');
         if ($content !== '') {
-            $previous[] = '- « ' . mb_substr($content, 0, 200) . ' »';
+            $out[] = $content;
         }
     }
-    if (!$previous) {
+    return $out;
+}
+
+/** Trois premiers mots d'un message, en minuscules ('' s'il est trop court). */
+function followup_opening(string $text): string
+{
+    $words = array_slice(preg_split('/[^\p{L}\p{N}]+/u', mb_strtolower($text), -1, PREG_SPLIT_NO_EMPTY) ?: [], 0, 3);
+    return count($words) >= 2 ? implode(' ', $words) : '';
+}
+
+/**
+ * Message spontané à réécrire : une formule d'affection presque sans autre contenu
+ * (« Je pense à toi 😊 »), ou la redite d'un message spontané récent (mêmes mots,
+ * même début).
+ */
+function followup_is_hollow(string $text, array $previous): bool
+{
+    if (preg_match(FOLLOWUP_HOLLOW_RX, $text)
+        && count(text_words((string) preg_replace(FOLLOWUP_HOLLOW_RX, ' ', $text), 4)) < 5) {
+        return true;
+    }
+    $words = text_words($text, 4);
+    $opening = followup_opening($text);
+    foreach ($previous as $p) {
+        if (duo_overlap($words, text_words((string) $p, 4)) >= 0.5 || ($opening !== '' && $opening === followup_opening((string) $p))) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/**
+ * Rappel des dernières relances de la conversation, pour que la suivante ne les répète pas
+ * (ni leur sujet ni leur début) ; '' s'il n'y en a pas encore.
+ */
+function followup_no_repeat(int $cid): string
+{
+    $recent = followup_recent($cid, 5);
+    if (!$recent) {
         return '';
     }
+    $previous = array_map(static fn (string $c): string => '- « ' . mb_substr($c, 0, 200) . ' »', array_slice($recent, 0, 3));
+    $openings = array_values(array_unique(array_filter(array_map('followup_opening', $recent))));
     return "\n\nTes derniers messages spontanés dans cette conversation, du plus récent au plus ancien :\n"
         . implode("\n", $previous)
         . "\nN'en reprends ni le sujet ni les formulations. Parle d'autre chose, ou raconte une suite nouvelle "
-        . "de ce qui s'y passait.";
+        . "de ce qui s'y passait."
+        . ($openings ? ' Ne commence pas ton message par : ' . implode(', ', array_map(static fn (string $o): string => '« ' . $o . ' »', $openings)) . '.' : '');
 }
 
 /*
@@ -313,14 +391,24 @@ function followup_no_repeat(int $cid): string
 
 const ATTENTION_DELAY = 180; // secondes minimum entre la réponse et la petite attention
 
-/** Consigne du type « attention ». */
+/**
+ * Consigne du type « attention » : une petite attention après coup, sous une forme tirée au
+ * hasard pour qu'elle ne soit pas toujours le même mot doux.
+ */
 function attention_pick(): array
 {
+    $flavors = [
+        'un détail précis de votre échange qui t\'est revenu et te fait encore sourire (cite-le avec tes mots)',
+        'une petite taquinerie sur quelque chose qu\'il ou elle a dit',
+        'un « au fait » : une précision ou une info utile que tu as oubliée de donner tout à l\'heure',
+        'ta réaction après coup à ce qu\'il ou elle t\'a raconté, comme si tu venais d\'y repenser en faisant autre chose',
+        'ce que tu fais là, maintenant, juste après votre échange (un détail concret de ton quotidien)',
+    ];
     return [
         'kind'  => 'attention',
-        'text'  => "Cette fois, juste une petite attention, quelques minutes après votre échange : une seule phrase courte "
-            . "et chaleureuse, comme une pensée après coup (un mot gentil, un détail qui t'est revenu de ce que vous "
-            . "vous êtes dit, une petite taquinerie ou un emoji). Ne pose pas de nouvelle question et ne relance pas la discussion.",
+        'text'  => 'Cette fois, juste une petite attention, quelques minutes après votre échange : une seule phrase courte, '
+            . 'sous cette forme : ' . $flavors[random_int(0, count($flavors) - 1)] . '. '
+            . 'Pas de « je pense à toi » ni de mot doux sans contenu. Ne pose pas de nouvelle question et ne relance pas la discussion.',
         'topic' => false,
     ];
 }

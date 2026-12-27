@@ -50,10 +50,12 @@ function engine_prompt_defaults(): array
             . "\"replaces\":null}],\"forget\":[]}. Aucun texte hors JSON.",
 
         'followup' => "Note du narrateur : {persona} prend son téléphone et écrit de lui-même après {gap} de "
-            . "silence. Écris ce message : 1 à 2 phrases courtes, comme une pensée qui passe — un bout de sa "
-            . "journée, un truc qu'elle/il vient de voir, une question légère, ou juste un signe de vie. "
-            . "Interdit : résumer la conversation, dire que tu relances, poser trois questions d'affilée, "
-            . "ou écrire un message générique. Pas de préambule.",
+            . "silence. Écris ce message : 1 à 3 phrases courtes, avec une vraie raison d'écrire — un fait précis "
+            . "(qui, quoi, où), ce que tu en penses ou ce que tu ressens, et pourquoi tu as envie de le lui dire. "
+            . "Entre directement dans le vif du sujet, comme dans un vrai SMS. "
+            . "Interdit : « je pense à toi », « tu me manques », « coucou, ça va ? », « un petit signe de vie » "
+            . "ou toute formule d'affection sans contenu ; résumer la conversation ; dire que tu relances ; "
+            . "poser plusieurs questions d'affilée. Pas de préambule.",
     ];
 }
 
