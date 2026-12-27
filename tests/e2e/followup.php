@@ -25,6 +25,7 @@ $pdo->prepare("UPDATE conversations SET summary = 'Sujet : ancienne destination'
 set_setting('chat_followup_enabled', '1');
 set_setting('chat_followup_from', '0');
 set_setting('chat_followup_to', '24');
+set_setting('chat_life_enabled', '1'); // le formulaire des Réglages, envoyé plus tôt sans la case, l'a coupée
 set_setting('chat_followup_idle_hours', '6');
 set_setting('chat_followup_min_gap_hours', '12');
 set_setting('chat_followup_force_kind', 'rebond'); // vérifications du « dernier sujet » ci-dessous
@@ -195,4 +196,30 @@ if (count($requests) !== $count + 1 || !str_contains($system, 'En ce moment : pe
 }
 $pdo->prepare('DELETE FROM prompts WHERE id = ?')->execute([$planId]);
 echo "OK : planning — pas de relance pendant le sommeil, activité du moment transmise.\n";
+
+// Vie entre deux messages : journée générée une fois par jour par la tâche planifiée, racontée
+// dans une anecdote spontanée, puis marquée comme racontée.
+$lifeRows = $pdo->prepare('SELECT * FROM persona_life WHERE persona_id = ? ORDER BY at');
+$lifeRows->execute([$personaId]);
+$life = $lifeRows->fetchAll();
+$lifeLogsBefore = (int) $pdo->query("SELECT COUNT(*) FROM llm_logs WHERE purpose = 'life'")->fetchColumn();
+set_setting('chat_followup_force_kind', 'anecdote');
+set_setting('chat_followup_max_streak', '5');
+$pdo->exec("UPDATE messages SET created_at = datetime(created_at, '-2 days') WHERE conversation_id = $cid");
+$pdo->exec("UPDATE conversations SET last_followup_at = '' WHERE id = $cid");
+$runOutput();
+$lifeRequests = $followupRequests();
+$system = json_decode(end($lifeRequests) ?: '[]', true, 512, JSON_THROW_ON_ERROR)[0]['content'] ?? '';
+$lifeRows->execute([$personaId]);
+$told = array_column(array_filter($lifeRows->fetchAll(), static fn ($e) => (int) $e['told'] === 1), 'content');
+$lifeLogs = (int) $pdo->query("SELECT COUNT(*) FROM llm_logs WHERE purpose = 'life'")->fetchColumn();
+set_setting('chat_followup_force_kind', '');
+set_setting('chat_followup_max_streak', '2');
+if (count($life) !== 3 || $lifeLogsBefore === 0 || $lifeLogs !== $lifeLogsBefore || !str_contains($system, "raconte ce qui t'est arrivé aujourd'hui vers 0h10")
+    || !str_contains($system, "Ta journée jusqu'ici") || str_contains($system, 'grande toile bleue')
+    || $told !== ['Le galeriste de Lyon m’a appelée pour l’exposition.']) {
+    throw new RuntimeException('Vie du persona : journée générée une fois et racontée dans une anecdote (' . count($life)
+        . " événements, $lifeLogsBefore/$lifeLogs appels, racontés : " . json_encode($told, JSON_UNESCAPED_UNICODE) . ")\n" . $system);
+}
+echo "OK : vie entre deux messages — journée du jour générée une fois, racontée dans une anecdote spontanée.\n";
 

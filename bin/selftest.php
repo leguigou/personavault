@@ -162,6 +162,28 @@ try {
         && !followup_is_hollow('Mon frère vient de rater son train, il m’appelle en panique.', ['Ce matin au marché, j’ai trouvé des figues.']),
         'même début ou mêmes mots qu’un message spontané récent = redite');
 
+    echo "Vie du persona entre deux messages\n";
+    db()->prepare("INSERT INTO personas (slug, name) VALUES ('vie-test', 'Vie Test')")->execute();
+    $pidL = (int) db()->lastInsertId();
+    $lifeAt = new DateTimeImmutable('2026-03-10 15:00', new DateTimeZone('Europe/Paris'));
+    $insL = db()->prepare('INSERT INTO persona_life (persona_id, day, at, content, next) VALUES (?, ?, ?, ?, ?)');
+    $insL->execute([$pidL, '2026-03-09', '18:00', 'J’ai passé un entretien chez Brico.', 'réponse attendue jeudi']);
+    $insL->execute([$pidL, '2026-03-10', '09:30', 'J’ai croisé Léa à la boulangerie.', '']);
+    $insL->execute([$pidL, '2026-03-10', '20:00', 'J’ai raté le dernier bus.', '']);
+    $lifeCtx = life_context($pidL, $lifeAt);
+    $check(str_contains($lifeCtx, 'vers 9h30 : J’ai croisé Léa') && !str_contains($lifeCtx, 'dernier bus')
+        && str_contains($lifeCtx, 'réponse attendue jeudi'), 'journée : seulement les événements passés, et ce qui reste à suivre');
+    $untold = life_untold($pidL, $lifeAt);
+    life_mark_told(db(), (int) $untold['id']);
+    $check(str_contains((string) $untold['content'], 'Léa') && life_untold($pidL, $lifeAt) === null,
+        'messages spontanés : un événement passé, raconté une seule fois');
+    set_setting('chat_life_enabled', '0');
+    $check(life_context($pidL, $lifeAt) === '', 'réglage coupé : rien dans le contexte');
+    set_setting('chat_life_enabled', '1');
+    db()->prepare('DELETE FROM personas WHERE id = ?')->execute([$pidL]);
+    $check((int) db()->query("SELECT COUNT(*) FROM persona_life WHERE persona_id = $pidL")->fetchColumn() === 0,
+        'persona supprimé : sa journée part avec lui');
+
     echo "Thème d'une conversation\n";
     set_setting('ui_chat_theme', 'nuit');
     $check(chat_theme_for(['theme' => 'jardin']) === 'jardin' && chat_theme_for(['theme' => '']) === 'nuit'

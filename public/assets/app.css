@@ -5876,3 +5876,9 @@ form:not(.is-dirty) .save-revert { display: none; }
 .theme-card input:checked ~ .theme-name { color: var(--text); }
 .theme-card input:focus-visible + .theme-mini { outline: 2px solid rgb(var(--acc)); outline-offset: 2px; }
 .theme-card:active .theme-mini { transform: scale(.97); }
+
+/* sa journée (réglages de la discussion › personnage) */
+.life-list { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 8px; }
+.life-list li { display: grid; grid-template-columns: 48px 1fr; gap: 8px; font-size: 13.5px; line-height: 1.45; }
+.life-at { color: var(--muted); font-variant-numeric: tabular-nums; }
+.life-next { display: block; color: var(--muted-2); margin-top: 2px; }

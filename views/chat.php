@@ -596,6 +596,23 @@ $questions = chat_opening_questions($conv, $messages, $totalMsgs);
             </div>
         </details>
 
+        <?php $lifeToday = life_enabled() ? life_day((int) $persona['id'], chat_now()->format('Y-m-d')) : []; ?>
+        <?php if ($lifeToday): ?>
+            <!-- sa journée (src/life.php) : ce qui lui arrive entre deux messages -->
+            <section class="sheet-card sheet-settings-group life-day" data-sheet-group="conversation" data-conversation-pane="character">
+                <div class="mem-head"><h3><?= e(t('chat.life.title', ['name' => $persona['name']])) ?></h3></div>
+                <ul class="life-list">
+                    <?php foreach ($lifeToday as $ev): ?>
+                        <li>
+                            <span class="life-at"><?= e(life_hour_label((string) $ev['at'])) ?></span>
+                            <span><?= e((string) $ev['content']) ?><?php if (trim((string) $ev['next']) !== ''): ?>
+                                <small class="life-next"><?= e(t('chat.life.next', ['what' => (string) $ev['next']])) ?></small><?php endif; ?></span>
+                        </li>
+                    <?php endforeach; ?>
+                </ul>
+                <small class="hint"><?= e(t('chat.life.help')) ?></small>
+            </section>
+        <?php endif; ?>
         <section class="sheet-card sheet-settings-group" data-sheet-group="conversation" data-conversation-pane="character">
             <div class="mem-head"><h3><?= e(t('character.title')) ?></h3></div>
             <form method="post" action="/chat/<?= (int) $conv['id'] ?>/character" class="sheet-directive" data-character-form>

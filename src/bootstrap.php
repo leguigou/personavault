@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 define('PV_ROOT', dirname(__DIR__));
-define('PV_SCHEMA_VERSION', 35);
+define('PV_SCHEMA_VERSION', 36);
 
 $GLOBALS['pv_config'] = require PV_ROOT . '/config.php';
 // surcharges de test (bin/selftest.php) : base et dossiers temporaires
@@ -358,6 +358,20 @@ function migrate(PDO $pdo): void
         if ($version < 35) {
             // thème d'affichage propre à la conversation ('' = celui des Réglages › Apparence)
             add_column_if_missing($pdo, 'conversations', 'theme', "TEXT NOT NULL DEFAULT ''");
+        }
+        if ($version < 36) {
+            // vie du persona entre deux messages : petits événements de sa journée (src/life.php)
+            $pdo->exec('CREATE TABLE IF NOT EXISTS persona_life (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                persona_id INTEGER NOT NULL REFERENCES personas(id) ON DELETE CASCADE,
+                day TEXT NOT NULL,
+                at TEXT NOT NULL,
+                content TEXT NOT NULL,
+                next TEXT NOT NULL DEFAULT \'\',
+                told INTEGER NOT NULL DEFAULT 0,
+                created_at TEXT NOT NULL DEFAULT (datetime(\'now\'))
+            )');
+            $pdo->exec('CREATE INDEX IF NOT EXISTS idx_persona_life_day ON persona_life (persona_id, day)');
         }
         if ($version < PV_SCHEMA_VERSION) {
             $pdo->exec('PRAGMA user_version = ' . PV_SCHEMA_VERSION);
@@ -1607,6 +1621,7 @@ require_once __DIR__ . '/duo.php';
 require_once __DIR__ . '/feelings.php';
 require_once __DIR__ . '/followup.php';
 require_once __DIR__ . '/planning.php';
+require_once __DIR__ . '/life.php';
 require_once __DIR__ . '/harness.php';
 require_once __DIR__ . '/psy.php';
 require_once __DIR__ . '/memory_guard.php';

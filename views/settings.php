@@ -607,6 +607,11 @@ $klipyHasKey = $keyPreviews['klipy'] !== '';
                 <input type="checkbox" name="chat_followup_enabled" value="1" <?= setting('chat_followup_enabled', '1') === '1' ? 'checked' : '' ?>>
                 <span><?= e(t('settings.followup.enable')) ?></span>
             </label>
+            <label class="check">
+                <input type="checkbox" name="chat_life_enabled" value="1" <?= setting('chat_life_enabled', '1') === '1' ? 'checked' : '' ?>>
+                <span><?= e(t('settings.followup.life')) ?></span>
+            </label>
+            <p class="hint"><?= e(t('settings.followup.life_help')) ?></p>
 
             <div class="row2">
                 <label class="field">

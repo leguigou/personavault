@@ -301,6 +301,12 @@ http.createServer(async (req, res) => {
             text = 'La Pizzeria de test se trouve au 7 rue Exemple à Toulon.';
         } else if (j.stream && system.includes('n’a renvoyé aucun résultat exploitable')) {
             text = 'Je ne peux pas vérifier les horaires cette fois-ci.';
+        } else if (system.startsWith("Tu imagines la journée d'un personnage")) {
+            text = JSON.stringify({ events: [
+                { heure: '00:05', fait: 'J’ai retrouvé mon vieux carnet de croquis au fond d’un carton.', suite: '' },
+                { heure: '00:10', fait: 'Le galeriste de Lyon m’a appelée pour l’exposition.', suite: 'réponse du galeriste vendredi' },
+                { heure: '23:58', fait: 'J’ai fini de vernir la grande toile bleue.', suite: '' },
+            ] });
         } else if (last.startsWith('[le téléphone vibre')) {
             // messages spontanés : différents à chaque fois, comme un vrai modèle (sinon la
             // seconde relance serait une redite et partirait en réécriture)
