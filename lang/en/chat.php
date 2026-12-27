@@ -239,6 +239,7 @@ return [
     'chat.life.next' => 'To be continued: {what}',
     'chat.life.help' => 'Imagined every day from their profile and schedule: they use it in their messages.',
     'chat.gm.label' => 'Game master',
+    'chat.gm.for' => 'For {name}:',
     'chat.gm.title' => 'Game master',
     'chat.gm.help' => 'Every 3 replies, it rereads the thread: it spots loops and what is running out of steam, then slips the persona a note for its next reply (a question to ask, something to tell, sometimes a small event).',
     'chat.gm.enable' => 'Enable the game master in this chat',

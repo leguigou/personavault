@@ -240,6 +240,7 @@ return [
     'chat.life.next' => 'À suivre : {what}',
     'chat.life.help' => 'Imaginée chaque jour d’après sa fiche et son emploi du temps : il ou elle s’en sert dans ses messages.',
     'chat.gm.label' => 'Maître du jeu',
+    'chat.gm.for' => 'Pour {name} :',
     'chat.gm.title' => 'Maître du jeu',
     'chat.gm.help' => 'Toutes les 3 réponses, il relit le fil : il repère les boucles et ce qui s’essouffle, puis glisse au persona une note pour sa prochaine réponse (une question à poser, une chose à raconter, parfois un petit événement).',
     'chat.gm.enable' => 'Activer le maître du jeu dans cette discussion',
