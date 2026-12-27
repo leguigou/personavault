@@ -71,6 +71,24 @@ try {
     $say('petites attentions impossibles : ' . $e->getMessage());
 }
 
+// vie du persona entre deux messages : sa journée du jour, une fois par jour (src/life.php)
+if (life_enabled() && !$dry) {
+    $lifeHour = (int) chat_now()->format('G');
+    if ($lifeHour >= (int) setting('chat_followup_from', '8') && $lifeHour < (int) setting('chat_followup_to', '23')) {
+        try {
+            $lifeSt = lms_status();
+            $lifeCfg = $lifeSt['reachable'] ? followup_model_config($lifeSt) : null;
+            foreach ($lifeCfg !== null ? life_run(chat_now(), $lifeCfg) : [] as $lPid => $lResult) {
+                if ($lResult !== 'exists' && $lResult !== 'retry_later') {
+                    $say("persona #{$lPid} : journée du jour — {$lResult}");
+                }
+            }
+        } catch (Throwable $e) {
+            $say('journée des personas impossible : ' . $e->getMessage());
+        }
+    }
+}
+
 if (setting('chat_followup_enabled', '1') !== '1') {
     $verbose && $say('relances spontanées désactivées');
     $beat('disabled');

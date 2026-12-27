@@ -26,6 +26,7 @@ return [
     'flash.backup.imported'       => 'Import complete: {personas}, {photos}, {prompts}.',
     'flash.backup.import_failed'  => 'Import failed: {error}',
     'flash.chat.pick_persona'     => 'Pick a persona to start the chat.',
+    'flash.chat.gm_saved' => 'Game master saved.',
     'flash.chat.toggles_saved'    => 'Conversation settings saved.',
     'flash.chat.model_override_set' => 'This conversation now uses {model}.',
     'flash.chat.model_override_cleared' => 'Back to the persona\'s model.',

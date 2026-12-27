@@ -118,6 +118,13 @@ function followup_pick(array $conv, int $pid): array
 
     $fact = $kinds[$kind]['needs'] !== '' ? $material[$kinds[$kind]['needs']] : null;
     $text = $kinds[$kind]['text'];
+    // anecdote ou imprévu : un événement de sa journée (src/life.php) pas encore raconté
+    $lifeEvent = in_array($kind, ['anecdote', 'imprevu'], true) ? life_untold($pid, chat_scene_now($conv, chat_now())) : null;
+    if ($lifeEvent) {
+        $text = "Cette fois, raconte ce qui t'est arrivé aujourd'hui vers " . life_hour_label((string) $lifeEvent['at'])
+            . ' : « ' . trim((string) $lifeEvent['content']) . ' ». Avec tes mots, un détail concret et ce que ça t\'a fait, '
+            . 'sans recopier la phrase.';
+    }
     if ($fact) {
         $text = str_replace(['{fact}', '{date}'], [trim((string) $fact['content']), chat_llm_date((string) $fact['updated_at'])], $text);
     } elseif ($kinds[$kind]['needs'] !== '') {
@@ -127,7 +134,7 @@ function followup_pick(array $conv, int $pid): array
     if ($kind !== 'rebond') {
         $text .= ' Ne reprends pas le dernier sujet de la conversation.';
     }
-    return ['kind' => $kind, 'text' => $text, 'topic' => $kind === 'rebond'];
+    return ['kind' => $kind, 'text' => $text, 'topic' => $kind === 'rebond', 'life_id' => (int) ($lifeEvent['id'] ?? 0)];
 }
 
 /** Retient le type utilisé (les FOLLOWUP_MEMORY derniers). */
@@ -175,6 +182,7 @@ function followup_send(array $conv, array $persona, array $history, int $gap, ar
         return ['status' => 'asleep', 'kind' => (string) ($pick['kind'] ?? ''), 'text' => '', 'error' => ''];
     }
     $planning = planning_context($prompts, (int) $persona['id'], $scene);
+    $life = life_context((int) $persona['id'], $scene);
 
     $conv = chat_with_persona($conv, $persona);
     // genre de message imposé (nouvelles, anecdote, souvenir, proposition…), différent des
@@ -198,6 +206,7 @@ function followup_send(array $conv, array $persona, array $history, int $gap, ar
     $system = chat_system_prompt($persona, $prompts, $conv, $facts)
         . "\n\n" . chat_time_context($conv, $history, true, $pick['topic'], $now)
         . ($planning !== '' ? "\n\n" . $planning : '')
+        . ($life !== '' ? "\n\n" . $life : '')
         . ($feelings !== '' ? "\n\n" . $feelings : '')
         . "\n\n" . str_replace(
             ['{persona}', '{gap}'],
@@ -299,6 +308,9 @@ function followup_send(array $conv, array $persona, array $history, int $gap, ar
             }
             $pdo->prepare('INSERT INTO messages (conversation_id, role, content, model, klipy_url, spontaneous) VALUES (?, "assistant", ?, ?, ?, 1)')
                 ->execute([$cid, $text, (string) ($res['model'] ?? ''), $klipyUrl]);
+            if (!empty($pick['life_id'])) {
+                life_mark_told($pdo, (int) $pick['life_id']);
+            }
             if ($pick['kind'] === 'attention') {
                 // une petite attention ne repousse pas la relance habituelle après un long silence
                 $pdo->prepare('UPDATE conversations SET unread = 1, updated_at = datetime("now") WHERE id = ?')->execute([$cid]);

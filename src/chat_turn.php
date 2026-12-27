@@ -339,7 +339,7 @@ function chat_turn(int $cid, array $conv, array $persona, array $personaPrompts,
     }
 
     try {
-        [$assistantId, $versions, $notice, $versionId, $relationshipPending] = db_tx(static function (PDO $pdo) use ($cid, $regen, $userMsgId, $res, $splitPoints, $aborted, $conv, $trackRelationship, $address, $relationshipRevision, $webLineId, $topicId): array {
+        [$assistantId, $versions, $notice, $versionId, $relationshipPending] = db_tx(static function (PDO $pdo) use ($cid, $regen, $userMsgId, $res, $splitPoints, $aborted, $conv, $trackRelationship, $address, $relationshipRevision, $webLineId, $topicId, $godmode): array {
             if ($regen) {
                 // L'ancienne réponse reste visible jusqu'à la validation de la transaction.
                 reply_version_archive($cid, $userMsgId);
@@ -376,6 +376,11 @@ function chat_turn(int $cid, array $conv, array $persona, array $personaPrompts,
             } else {
                 if ($topicId && $res['finish_reason'] !== 'length') {
                     chat_topic_mark_offered($pdo, $cid, $topicId);
+                }
+                // la note du maître du jeu a servi à cette réponse : elle s'efface
+                if (!$godmode && gm_context($conv) !== '') {
+                    $pdo->prepare("UPDATE conversations SET gm_note = '' WHERE id = ? AND gm_note = ?")
+                        ->execute([$cid, (string) $conv['gm_note']]);
                 }
                 if ($res['reaction'] !== '') {
                     $pdo->prepare("UPDATE messages SET reaction = ? WHERE id = ? AND role = 'user'")
@@ -444,6 +449,11 @@ function chat_turn(int $cid, array $conv, array $persona, array $personaPrompts,
     if (!$godmode && feel_due($cid)) {
         $out['feelings_pending'] = true;
         $out['feelings_drive'] = !feel_spawn($cid);
+    }
+    // maître du jeu : relecture du fil toutes les GM_EVERY réponses, en arrière-plan (src/gm.php)
+    if (!$godmode && gm_due($cid)) {
+        $out['gm_pending'] = true;
+        $out['gm_drive'] = !gm_spawn($cid);
     }
     // petite attention quelques minutes plus tard, de temps en temps (src/followup.php, envoyée par la tâche planifiée)
     if (!$godmode) {

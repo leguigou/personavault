@@ -148,6 +148,40 @@ if ($action === 'toggles' && $method === 'POST') {
 }
 
 
+/* --- maître du jeu de la conversation (src/gm.php) : activé, visible, consigne --- */
+if (in_array($action, ['gm', 'gm-directive', 'gm-analyze'], true) && $method === 'POST') {
+    $ajax = ($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '') === 'XMLHttpRequest';
+    $ajax ? csrf_check_json() : csrf_check();
+    if ($action === 'gm-analyze') {
+        // serveur sans processus d'arrière-plan : la page demande elle-même le passage
+        session_write_close();
+        @set_time_limit(200);
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode(['ok' => true, 'done' => gm_analyze($cid)]);
+        exit;
+    }
+    if ($action === 'gm') {
+        $enabled = !empty($_POST['gm_enabled']) ? 1 : 0;
+        // activé maintenant : premier passage après les prochaines réponses, pas sur tout l'historique
+        $from = $enabled && (int) ($conv['gm_enabled'] ?? 0) === 0
+            ? (int) db()->query('SELECT COALESCE(MAX(id), 0) FROM messages WHERE conversation_id = ' . (int) $cid)->fetchColumn()
+            : (int) ($conv['gm_analyzed_id'] ?? 0);
+        db()->prepare("UPDATE conversations SET gm_enabled = ?, gm_visible = ?, gm_analyzed_id = ?,
+                       gm_note = CASE WHEN ? = 1 THEN gm_note ELSE '' END WHERE id = ?")
+            ->execute([$enabled, !empty($_POST['gm_visible']) ? 1 : 0, $from, $enabled, $cid]);
+    } else {
+        db()->prepare('UPDATE conversations SET gm_directive = ? WHERE id = ?')
+            ->execute([mb_substr(trim((string) ($_POST['gm_directive'] ?? '')), 0, 1000), $cid]);
+    }
+    if ($ajax) {
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode(['ok' => true, 'message' => t('flash.chat.gm_saved')], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+    flash('ok', t('flash.chat.gm_saved'));
+    redirect('/chat/' . $cid);
+}
+
 /* --- consigne propre à cette conversation (s'ajoute à celle du persona) --- */
 if ($action === 'directive' && $method === 'POST') {
     $ajax = ($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '') === 'XMLHttpRequest';

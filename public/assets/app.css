@@ -5876,3 +5876,19 @@ form:not(.is-dirty) .save-revert { display: none; }
 .theme-card input:checked ~ .theme-name { color: var(--text); }
 .theme-card input:focus-visible + .theme-mini { outline: 2px solid rgb(var(--acc)); outline-offset: 2px; }
 .theme-card:active .theme-mini { transform: scale(.97); }
+
+/* sa journée (réglages de la discussion › personnage) */
+.life-list { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 8px; }
+.life-list li { display: grid; grid-template-columns: 48px 1fr; gap: 8px; font-size: 13.5px; line-height: 1.45; }
+.life-at { color: var(--muted); font-variant-numeric: tabular-nums; }
+.life-next { display: block; color: var(--muted-2); margin-top: 2px; }
+
+/* maître du jeu (src/gm.php) : ses interventions dans le fil, masquables */
+.msg-gm {
+    align-self: center; max-width: 92%; display: grid; gap: 3px; padding: 9px 13px; border-radius: 12px;
+    font-size: 12.5px; line-height: 1.5; white-space: pre-line;
+    color: var(--cyan-t, #67e8f9); background: rgba(34, 211, 238, .07); border: 1px solid rgba(34, 211, 238, .28);
+}
+.msg-gm strong { font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase; opacity: .85; }
+.chat-main[data-gm-visible="0"] .msg-gm { display: none; }
+.chat-main:is([data-chat-theme="jardin"], [data-chat-theme="bleu"], [data-chat-theme="papier"]) .msg-gm { background: rgba(255, 255, 255, .8); border-color: rgba(14, 116, 144, .3); }

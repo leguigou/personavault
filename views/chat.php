@@ -38,7 +38,7 @@ $questions = chat_opening_questions($conv, $messages, $totalMsgs);
         <?php endforeach; ?>
     </aside>
 
-    <section class="chat-main" id="chat" data-chat data-chat-theme="<?= e(chat_theme_for($conv)) ?>"
+    <section class="chat-main" id="chat" data-chat data-chat-theme="<?= e(chat_theme_for($conv)) ?>" data-gm-visible="<?= (int) ($conv['gm_visible'] ?? 1) ?>"
              data-conversation-id="<?= (int) $conv['id'] ?>"
              data-memory-persona="<?= e(chat_first_name((string) $persona['name'])) ?>"
              <?php if ($targetMessage > 0): ?>data-target-message="<?= $targetMessage ?>"<?php endif; ?>
@@ -247,6 +247,8 @@ $questions = chat_opening_questions($conv, $messages, $totalMsgs);
                     </div>
                 <?php elseif ($role === 'notice'): ?>
                     <div class="msg-notice" data-msg-id="<?= (int) $m['id'] ?>"><?= e((string) $m['content']) ?></div>
+                <?php elseif ($role === 'gm'): ?>
+                    <div class="msg-gm" data-msg-id="<?= (int) $m['id'] ?>"><strong><?= e(t('chat.gm.label')) ?></strong><span><?= e((string) $m['content']) ?></span></div>
                 <?php else: ?>
                     <?php
                     $bubbles = chat_message_bubbles($m);
@@ -596,6 +598,23 @@ $questions = chat_opening_questions($conv, $messages, $totalMsgs);
             </div>
         </details>
 
+        <?php $lifeToday = life_enabled() ? life_day((int) $persona['id'], chat_now()->format('Y-m-d')) : []; ?>
+        <?php if ($lifeToday): ?>
+            <!-- sa journée (src/life.php) : ce qui lui arrive entre deux messages -->
+            <section class="sheet-card sheet-settings-group life-day" data-sheet-group="conversation" data-conversation-pane="character">
+                <div class="mem-head"><h3><?= e(t('chat.life.title', ['name' => $persona['name']])) ?></h3></div>
+                <ul class="life-list">
+                    <?php foreach ($lifeToday as $ev): ?>
+                        <li>
+                            <span class="life-at"><?= e(life_hour_label((string) $ev['at'])) ?></span>
+                            <span><?= e((string) $ev['content']) ?><?php if (trim((string) $ev['next']) !== ''): ?>
+                                <small class="life-next"><?= e(t('chat.life.next', ['what' => (string) $ev['next']])) ?></small><?php endif; ?></span>
+                        </li>
+                    <?php endforeach; ?>
+                </ul>
+                <small class="hint"><?= e(t('chat.life.help')) ?></small>
+            </section>
+        <?php endif; ?>
         <section class="sheet-card sheet-settings-group" data-sheet-group="conversation" data-conversation-pane="character">
             <div class="mem-head"><h3><?= e(t('character.title')) ?></h3></div>
             <form method="post" action="/chat/<?= (int) $conv['id'] ?>/character" class="sheet-directive" data-character-form>
@@ -641,6 +660,36 @@ $questions = chat_opening_questions($conv, $messages, $totalMsgs);
                 </div>
                 <div class="form-actions">
                     <button class="btn btn-primary btn-sm" type="submit"><?= e(t('chat.sheet.save')) ?></button>
+                </div>
+            </form>
+        </section>
+
+        <!-- maître du jeu (src/gm.php) : relit le fil et guide le persona -->
+        <section class="sheet-card sheet-settings-group" data-sheet-group="conversation" data-conversation-pane="options">
+            <div class="mem-head"><h3><?= e(t('chat.gm.title')) ?></h3></div>
+            <p class="hint"><?= e(t('chat.gm.help')) ?></p>
+            <form method="post" action="/chat/<?= (int) $conv['id'] ?>/gm" class="sheet-form" data-gm-form>
+                <input type="hidden" name="_token" value="<?= e($token) ?>">
+                <label class="check">
+                    <input type="checkbox" name="gm_enabled" value="1" <?= (int) ($conv['gm_enabled'] ?? 0) === 1 ? 'checked' : '' ?>>
+                    <span><?= e(t('chat.gm.enable')) ?></span>
+                </label>
+                <label class="check">
+                    <input type="checkbox" name="gm_visible" value="1" <?= (int) ($conv['gm_visible'] ?? 1) === 1 ? 'checked' : '' ?>>
+                    <span><?= e(t('chat.gm.visible')) ?></span>
+                </label>
+                <div class="form-actions" data-autosave-fallback>
+                    <button class="btn btn-primary btn-sm" type="submit"><?= e(t('chat.sheet.save')) ?></button>
+                </div>
+            </form>
+            <form method="post" action="/chat/<?= (int) $conv['id'] ?>/gm-directive" class="sheet-directive" data-directive-form>
+                <input type="hidden" name="_token" value="<?= e($token) ?>">
+                <label class="field">
+                    <span><?= e(t('chat.gm.directive')) ?></span>
+                    <textarea class="input" name="gm_directive" rows="2" maxlength="1000" placeholder="<?= e(t('chat.gm.directive_placeholder')) ?>"><?= e((string) ($conv['gm_directive'] ?? '')) ?></textarea>
+                </label>
+                <div class="form-actions">
+                    <button class="btn btn-ghost btn-sm" type="submit"><?= e(t('chat.directive.save')) ?></button>
                 </div>
             </form>
         </section>

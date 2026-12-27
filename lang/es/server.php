@@ -26,6 +26,7 @@ return [
     'flash.backup.imported'       => 'Importación terminada: {personas}, {photos}, {prompts}.',
     'flash.backup.import_failed'  => 'No se pudo importar: {error}',
     'flash.chat.pick_persona'     => 'Elige un persona para empezar la conversación.',
+    'flash.chat.gm_saved' => 'Director de juego guardado.',
     'flash.chat.toggles_saved'    => 'Ajustes de la conversación guardados.',
     'flash.chat.model_override_set' => 'Esta conversación usa ahora {model}.',
     'flash.chat.model_override_cleared' => 'Vuelta al modelo del persona.',

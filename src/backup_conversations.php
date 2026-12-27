@@ -355,7 +355,7 @@ function backup_restore_chat(ZipArchive $zip, array $index, string $root, array 
             $selections = [];
             foreach ($conversation['messages'] as $message) {
                 $sourceId = backup_id($message['id'] ?? null);
-                if (!is_array($message) || !in_array($message['role'] ?? null, ['user', 'assistant', 'memory', 'notice', 'web'], true)
+                if (!is_array($message) || !in_array($message['role'] ?? null, ['user', 'assistant', 'memory', 'notice', 'web', 'gm'], true)
                     || !is_string($message['content'] ?? null) || (!$legacy && !$sourceId) || isset($messageIds[$sourceId])) {
                     throw new RuntimeException(t('error.backup.invalid_chat_data'));
                 }

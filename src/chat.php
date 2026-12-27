@@ -2386,6 +2386,9 @@ function chat_build_messages(array $persona, array $personaPrompts, array $conv,
     // emploi du temps : seulement l'activité du moment et la suivante (src/planning.php)
     $planning = chat_fit_text(planning_context($personaPrompts, (int) $persona['id'], chat_scene_now($conv, $now)), 160);
     $contextRoom -= chat_estimate_tokens($planning);
+    // sa journée jusqu'ici et ce qui reste en suspens (src/life.php)
+    $life = chat_fit_text(life_context((int) $persona['id'], chat_scene_now($conv, $now)), min(160, max(0, intdiv($contextRoom, 4))));
+    $contextRoom -= chat_estimate_tokens($life);
 
     $pid = (int) $persona['id'];
     if ($factsOn) {
@@ -2434,7 +2437,9 @@ function chat_build_messages(array $persona, array $personaPrompts, array $conv,
     $memory = chat_fit_text(implode("\n\n", $context), $memoryRoom);
     // humeur et ressentis du persona dans cette conversation (src/feelings.php)
     $feelings = (int) ($conv['id'] ?? 0) > 0 ? feel_context((int) $conv['id'], $persona) : '';
-    $contextBlock = "<contexte>\n" . trim(implode("\n\n", array_filter([$time, $planning, $feelings, $replyContext, $memory, $guard, $web, $topicText]))) . "\n</contexte>";
+    // note du maître du jeu pour cette réponse (src/gm.php), en dernier : la plus récente
+    $gmNote = chat_fit_text(gm_context($conv), 140);
+    $contextBlock = "<contexte>\n" . trim(implode("\n\n", array_filter([$time, $planning, $life, $feelings, $replyContext, $memory, $guard, $web, $topicText, $gmNote]))) . "\n</contexte>";
 
     $text = $contextBlock . "\n\n" . $text;
     $used = chat_estimate_tokens($system) + chat_estimate_tokens($text);
