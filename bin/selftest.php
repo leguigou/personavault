@@ -153,6 +153,15 @@ try {
     $check(chat_llm_config_for(chat_with_persona(['model_override' => '', 'model' => 'ancien'], $mp))['model'] === 'modele-persona', 'sinon le modèle du persona');
     $check(chat_llm_config_for(chat_with_persona(['model_override' => '', 'model' => 'ancien'], ['model' => '', 'directive' => '']))['model'] === 'modele-global', 'sinon le modèle global (pas l\'ancien modèle utilisé)');
 
+    echo "Messages spontanés : pas de formule creuse\n";
+    $check(followup_is_hollow('Je pense à toi 😊', []) && followup_is_hollow('Coucou, juste un petit coucou !', [])
+        && !followup_is_hollow('Je pense à toi depuis que j’ai vu ce vieux tram rouge sur les quais, tu adorerais.', [])
+        && !followup_is_hollow('Le chat du voisin a encore squatté mon balcon, il me regarde comme si c’était chez lui.', []),
+        'formule d’affection seule = creuse ; un fait précis passe, même avec « je pense à toi »');
+    $check(followup_is_hollow('Ce matin au marché, une dame m’a offert des cerises.', ['Ce matin au marché, j’ai trouvé des figues.'])
+        && !followup_is_hollow('Mon frère vient de rater son train, il m’appelle en panique.', ['Ce matin au marché, j’ai trouvé des figues.']),
+        'même début ou mêmes mots qu’un message spontané récent = redite');
+
     echo "Thème d'une conversation\n";
     set_setting('ui_chat_theme', 'nuit');
     $check(chat_theme_for(['theme' => 'jardin']) === 'jardin' && chat_theme_for(['theme' => '']) === 'nuit'

@@ -44,6 +44,18 @@ const assist = (sys, user) => {
 // les clés de traits sont lues dans la consigne (« - clé : nom — définition ») : toutes les grilles marchent
 const psyKeys = (sys) => [...sys.matchAll(/^- ([a-z0-9_]+) : /gm)].map((m) => m[1]);
 const psyTraits = (sys, base, over) => Object.fromEntries(psyKeys(sys).map((k) => [k, { score: over[k] ?? base, raison: 'Raison de test pour ' + k }]));
+let spontaneousCount = 0;
+const spontaneousLines = [
+    'Le boulanger m’a gardé la dernière tarte aux pommes, j’ai failli danser dans la rue.',
+    'Mon collègue vient de renverser son café sur le clavier, toute l’équipe est hilare.',
+    'Tu préfères la mer en hiver ou la montagne en été ? Je regarde des photos de vacances.',
+    'J’ai enfin trouvé le vinyle que je cherchais depuis des mois, au fond d’un bac à deux euros.',
+    'Il pleut des cordes et j’ai oublié mon parapluie au bureau, je suis trempée jusqu’aux os.',
+    'Ma voisine répète du violon depuis une heure, elle progresse vraiment, c’est presque émouvant.',
+    'Devine qui j’ai croisé à la gare : mon prof de maths du lycée, il n’a pas changé d’un poil.',
+    'Ce soir je teste une recette de curry trouvée dans un vieux carnet de ma grand-mère.',
+    'Le parc près de chez moi a planté des tulipes partout, on se croirait aux Pays-Bas.',
+];
 const reply = (sys) => {
     if (/Tu lis la FICHE d'un personnage/.test(sys)) return JSON.stringify({ traits: psyTraits(sys, 60, { humour: 80, confiance: 40 }) });
     if (/Tu prépares un test de caractère/.test(sys)) {
@@ -289,6 +301,10 @@ http.createServer(async (req, res) => {
             text = 'La Pizzeria de test se trouve au 7 rue Exemple à Toulon.';
         } else if (j.stream && system.includes('n’a renvoyé aucun résultat exploitable')) {
             text = 'Je ne peux pas vérifier les horaires cette fois-ci.';
+        } else if (last.startsWith('[le téléphone vibre')) {
+            // messages spontanés : différents à chaque fois, comme un vrai modèle (sinon la
+            // seconde relance serait une redite et partirait en réécriture)
+            text = spontaneousLines[spontaneousCount++ % spontaneousLines.length];
         } else {
             text = assist(system, String(j.messages?.[1]?.content ?? '')) ?? reply(system);
             // analyse du maître du jeu volontairement lente, comme sur un vrai modèle : la page
