@@ -459,6 +459,27 @@
         form.submit();
     }));
 
+    /* intervention du maître du jeu dans le fil (src/gm.php) */
+    function gmLine(id, text) {
+        const n = document.createElement("div");
+        n.className = "msg-gm";
+        if (id) n.dataset.msgId = String(id);
+        const label = document.createElement("strong");
+        label.textContent = tr("chat.gm_label");
+        const body = document.createElement("span");
+        body.textContent = text;
+        n.append(label, body);
+        return n;
+    }
+
+    /* maître du jeu : afficher ou masquer ses interventions tout de suite */
+    document.querySelectorAll("[data-gm-form] input[name=gm_visible]").forEach((input) => {
+        input.addEventListener("change", () => {
+            const chatEl = document.getElementById("chat");
+            if (chatEl) chatEl.dataset.gmVisible = input.checked ? "1" : "0";
+        });
+    });
+
     /* interrupteurs de la conversation : enregistrés dès qu'ils changent */
     document.querySelectorAll(".sheet-form").forEach((form) => {
         form.querySelector("[data-autosave-fallback]")?.setAttribute("hidden", "");
@@ -3918,6 +3939,7 @@
                 n.textContent = m.content;
                 return n;
             }
+            if (m.role === "gm") return gmLine(m.id, m.content);
             const wrap = document.createElement("div");
             wrap.className = "msg msg-" + (m.role === "user" ? "user" : "bot");
             const godmode = m.role === "user" && m.godmode;
@@ -6754,6 +6776,7 @@
                                 finishReason = evt.finish_reason || "";
                                 if (evt.relationship_pending) scheduleRelationship(300000);
                                 if (evt.feelings_pending) window.dispatchEvent(new CustomEvent("pv:feelings-pending", { detail: { drive: !!evt.feelings_drive } }));
+                                if (evt.gm_pending) window.dispatchEvent(new CustomEvent("pv:gm-pending", { detail: { drive: !!evt.gm_drive } }));
                                 finalNotice = evt.notice || null;
                                 mediaNotice = evt.media_notice || "";
                                 if (evt.user_reaction) paintUserReaction(evt.user_reaction);
@@ -7424,12 +7447,17 @@
             // notes du fil : changements d'humeur, réglages
             (st.notices || []).forEach((n) => {
                 if (n.id <= lastNotice || !scroll) return;
+                lastNotice = n.id;
+                if (scroll.querySelector('[data-msg-id="' + n.id + '"]')) return;
+                if (n.role === "gm") {
+                    scroll.appendChild(gmLine(n.id, n.text));
+                    return;
+                }
                 const div = document.createElement("div");
                 div.className = "msg-notice";
                 div.dataset.msgId = String(n.id);
                 div.textContent = n.text;
                 scroll.appendChild(div);
-                lastNotice = n.id;
             });
         };
 
@@ -7464,6 +7492,29 @@
                 if (fstate?.pending) follow();
             }, 3000);
         };
+        // maître du jeu : son intervention arrive par le même suivi que les notes d'humeur
+        let gmTimer = null;
+        window.addEventListener("pv:gm-pending", async (e) => {
+            if (e.detail?.drive) {
+                try {
+                    await post(url.replace(/\/feelings$/, "/gm-analyze"), {});
+                } catch (err) { /* sans effet : nouvel essai à la prochaine réponse */ }
+                load();
+                return;
+            }
+            // passage en arrière-plan : on relit les notes du fil jusqu'à son intervention (2 min au plus)
+            const start = lastNotice;
+            const until = Date.now() + 120000;
+            clearTimeout(gmTimer);
+            const poll = () => {
+                gmTimer = setTimeout(async () => {
+                    await load();
+                    const arrived = [...(scroll?.querySelectorAll(".msg-gm[data-msg-id]") || [])].some((n) => Number(n.dataset.msgId) > start);
+                    if (!arrived && Date.now() < until) poll();
+                }, 4000);
+            };
+            poll();
+        });
         window.addEventListener("pv:feelings-pending", async (e) => {
             if (e.detail?.drive) {
                 const version = savedVersion;

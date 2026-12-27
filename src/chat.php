@@ -2437,7 +2437,9 @@ function chat_build_messages(array $persona, array $personaPrompts, array $conv,
     $memory = chat_fit_text(implode("\n\n", $context), $memoryRoom);
     // humeur et ressentis du persona dans cette conversation (src/feelings.php)
     $feelings = (int) ($conv['id'] ?? 0) > 0 ? feel_context((int) $conv['id'], $persona) : '';
-    $contextBlock = "<contexte>\n" . trim(implode("\n\n", array_filter([$time, $planning, $life, $feelings, $replyContext, $memory, $guard, $web, $topicText]))) . "\n</contexte>";
+    // note du maître du jeu pour cette réponse (src/gm.php), en dernier : la plus récente
+    $gmNote = chat_fit_text(gm_context($conv), 140);
+    $contextBlock = "<contexte>\n" . trim(implode("\n\n", array_filter([$time, $planning, $life, $feelings, $replyContext, $memory, $guard, $web, $topicText, $gmNote]))) . "\n</contexte>";
 
     $text = $contextBlock . "\n\n" . $text;
     $used = chat_estimate_tokens($system) + chat_estimate_tokens($text);

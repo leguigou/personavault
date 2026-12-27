@@ -354,5 +354,6 @@ return [
     'js.chat.unsent_edit' => 'Editar',
     'js.chat.unsent_online' => 'Conexión recuperada: enviando los mensajes pendientes.',
     'js.chat.unsent_notice' => 'Sin conexión: el mensaje se guarda. Toca «Reintentar» o se enviará al volver la red.',
+    'js.chat.gm_label' => 'Director de juego',
     'js.chat.theme_saved' => 'Tema guardado',
 ];

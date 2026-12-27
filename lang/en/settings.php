@@ -369,6 +369,7 @@ return [
     'logs.purpose.memory' => 'Memory summary',
     'logs.purpose.facts' => 'Memories',
     'logs.purpose.title' => 'Title',
+    'logs.purpose.gm' => 'Game master',
     'logs.purpose.followup' => 'Follow-up',
     'logs.purpose.ai_prompt' => 'AI prompt',
     'logs.purpose.ai_fill' => 'AI profile',

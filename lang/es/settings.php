@@ -370,6 +370,7 @@ return [
     'logs.purpose.memory' => 'Resumen de memoria',
     'logs.purpose.facts' => 'Recuerdos',
     'logs.purpose.title' => 'Título',
+    'logs.purpose.gm' => 'Director de juego',
     'logs.purpose.followup' => 'Recordatorio',
     'logs.purpose.ai_prompt' => 'Prompt IA',
     'logs.purpose.ai_fill' => 'Ficha IA',

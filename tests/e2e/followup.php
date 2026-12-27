@@ -223,3 +223,32 @@ if (count($life) !== 3 || $lifeLogsBefore === 0 || $lifeLogs !== $lifeLogsBefore
 }
 echo "OK : vie entre deux messages — journée du jour générée une fois, racontée dans une anecdote spontanée.\n";
 
+// Maître du jeu : coupé par défaut ; activé, il relit le fil toutes les 3 réponses, écrit son
+// intervention dans le fil et joint sa note à la réponse suivante.
+$gmBefore = gm_due($cid);
+$pdo->prepare("UPDATE conversations SET gm_enabled = 1, gm_directive = 'Parle du Japon', gm_analyzed_id = (SELECT MAX(id) FROM messages WHERE conversation_id = ?) WHERE id = ?")
+    ->execute([$cid, $cid]);
+foreach (['Oh tu sais, la journée a filé.', 'Oh tu sais, rien de neuf.', 'Oh tu sais, je range l’atelier.'] as $line) {
+    $say->execute([$cid, 'user', 'Et alors ?']);
+    $say->execute([$cid, 'assistant', $line]);
+}
+$gmDue = gm_due($cid);
+$gmDone = gm_analyze($cid);
+$gmRow = $pdo->query("SELECT gm_note, gm_analyzed_id FROM conversations WHERE id = $cid")->fetch();
+$gmLine = (string) $pdo->query("SELECT content FROM messages WHERE conversation_id = $cid AND role = 'gm' ORDER BY id DESC LIMIT 1")->fetchColumn();
+$gmLog = json_decode((string) $pdo->query("SELECT request FROM llm_logs WHERE purpose = 'gm' ORDER BY id DESC LIMIT 1")->fetchColumn(), true);
+$gmConv = chat_conv_effective($cid);
+$gmPersona = $pdo->query('SELECT * FROM personas WHERE id = ' . (int) $gmConv['persona_id'])->fetch();
+$gmBuilt = chat_build_messages($gmPersona, [], $gmConv, fetch_messages($cid, CHAT_MIN_RECENT, 0, true), 'Coucou');
+$gmLast = json_encode(end($gmBuilt['messages']), JSON_UNESCAPED_UNICODE);
+if ($gmBefore || !$gmDue || !$gmDone || gm_due($cid)
+    || !str_contains((string) $gmRow['gm_note'], 'Raconte ton projet de voyage au Japon.') || !str_contains((string) $gmRow['gm_note'], 'orage')
+    || !str_contains($gmLine, 'Camille répète les mêmes débuts.') || !str_contains($gmLine, '→ Raconte ton projet')
+    || !str_contains((string) ($gmLog[0]['content'] ?? ''), 'commencent pareil')
+    || !str_contains($gmLast, 'Note du maître du jeu pour ta réponse')
+    || str_contains(json_encode(array_slice($gmBuilt['messages'], 1, -1), JSON_UNESCAPED_UNICODE), 'Camille répète')) {
+    throw new RuntimeException('Maître du jeu : passage, intervention dans le fil et note pour la réponse suivante.');
+}
+$pdo->exec("UPDATE conversations SET gm_enabled = 0, gm_note = '' WHERE id = $cid");
+echo "OK : maître du jeu — relit le fil toutes les 3 réponses, intervient dans le fil, guide la réponse suivante.\n";
+

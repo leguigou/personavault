@@ -30,6 +30,7 @@ function llm_log_purposes(): array
         'title'     => t('logs.purpose.title'),
         'followup'  => t('logs.purpose.followup'),
         'life'      => t('logs.purpose.life'),
+        'gm'        => t('logs.purpose.gm'),
         'duo'       => t('logs.purpose.duo'),
         'feelings'  => t('logs.purpose.feelings'),
         'opening'   => t('logs.purpose.opening'),

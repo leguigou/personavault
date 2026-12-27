@@ -184,6 +184,26 @@ try {
     $check((int) db()->query("SELECT COUNT(*) FROM persona_life WHERE persona_id = $pidL")->fetchColumn() === 0,
         'persona supprimé : sa journée part avec lui');
 
+    echo "Maître du jeu\n";
+    $gmHist = [
+        ['role' => 'user', 'content' => 'ok'],
+        ['role' => 'assistant', 'content' => 'Oh tu sais, je pense à toi. Tu fais quoi ?'],
+        ['role' => 'user', 'content' => 'rien'],
+        ['role' => 'assistant', 'content' => 'Oh tu sais, tu me manques. Et toi ça va ?'],
+        ['role' => 'user', 'content' => 'bof'],
+        ['role' => 'assistant', 'content' => 'Oh tu sais, j’ai mangé une pizza. Tu aimes la pizza ?'],
+    ];
+    $gmSig = implode(' | ', gm_signals($gmHist));
+    $check(str_contains($gmSig, 'commencent pareil') && str_contains($gmSig, 'formules d’affection')
+        && str_contains($gmSig, 'par une question') && str_contains($gmSig, 's’essouffle'),
+        'repéré sans modèle : même début, formules creuses, question à chaque fin, réponses courtes');
+    $check(gm_signals([['role' => 'user', 'content' => 'Je pars à Lisbonne demain avec ma sœur, on a réservé un hôtel près du port.'],
+        ['role' => 'assistant', 'content' => 'Lisbonne ! Goûte les pastéis de Belém, ceux de la vieille fabrique.']]) === [],
+        'un échange vivant ne déclenche rien');
+    $check(gm_context(['gm_enabled' => 1, 'gm_note' => 'Demande-lui des nouvelles de son examen.']) !== ''
+        && gm_context(['gm_enabled' => 0, 'gm_note' => 'x']) === '' && gm_context(['gm_enabled' => 1, 'gm_note' => '']) === '',
+        'note jointe seulement si le maître du jeu est activé');
+
     echo "Thème d'une conversation\n";
     set_setting('ui_chat_theme', 'nuit');
     $check(chat_theme_for(['theme' => 'jardin']) === 'jardin' && chat_theme_for(['theme' => '']) === 'nuit'
