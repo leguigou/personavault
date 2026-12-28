@@ -332,7 +332,7 @@ return [
             <p>On import, nothing is overwritten: a persona that already exists is recreated under a new URL name.
             Keep your backups off the server.</p>',
     'settings.followup.gap'       => 'Time between two follow-ups (hours)',
-    'settings.followup.gap_help'  => 'In the same conversation, no new follow-up before this delay, even if the silence goes on.',
+    'settings.followup.gap_help'  => 'In the same conversation, no new follow-up before this delay, even if the silence goes on. It doubles after each unanswered follow-up (12 h, then 24 h…).',
     'settings.followup.streak'      => 'Follow-ups in a row without a reply',
     'settings.followup.streak_help' => 'Beyond this, the persona waits for your reply before writing again.',
     'settings.followup.life' => 'Life between messages',

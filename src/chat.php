@@ -2439,7 +2439,9 @@ function chat_build_messages(array $persona, array $personaPrompts, array $conv,
     $feelings = (int) ($conv['id'] ?? 0) > 0 ? feel_context((int) $conv['id'], $persona) : '';
     // note du maître du jeu pour cette réponse (src/gm.php), en dernier : la plus récente
     $gmNote = chat_fit_text(gm_context($conv), 140);
-    $contextBlock = "<contexte>\n" . trim(implode("\n\n", array_filter([$time, $planning, $life, $feelings, $replyContext, $memory, $guard, $web, $topicText, $gmNote]))) . "\n</contexte>";
+    // retour après des messages spontanés sans réponse : reprendre sans relever le silence (src/followup.php)
+    $back = followup_return_context([...$history, ['role' => 'user']], (int) ($conv['gm_relaunched_id'] ?? 0));
+    $contextBlock = "<contexte>\n" . trim(implode("\n\n", array_filter([$time, $planning, $life, $feelings, $replyContext, $memory, $guard, $web, $topicText, $back, $gmNote]))) . "\n</contexte>";
 
     $text = $contextBlock . "\n\n" . $text;
     $used = chat_estimate_tokens($system) + chat_estimate_tokens($text);

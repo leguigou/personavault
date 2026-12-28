@@ -335,7 +335,7 @@ return [
             <p>À l’import, rien n’est écrasé : un persona déjà présent est recréé sous un nouveau nom d’URL.
             Garde tes sauvegardes hors du serveur.</p>',
     'settings.followup.gap'       => 'Délai entre deux relances (heures)',
-    'settings.followup.gap_help'  => 'Dans une même conversation, pas de nouvelle relance avant ce délai, même si le silence continue.',
+    'settings.followup.gap_help'  => 'Dans une même conversation, pas de nouvelle relance avant ce délai, même si le silence continue. Il double à chaque relance restée sans réponse (12 h, puis 24 h…).',
     'settings.followup.streak'      => 'Relances d’affilée sans réponse',
     'settings.followup.streak_help' => 'Au-delà, le persona attend que tu lui répondes avant de t’écrire à nouveau.',
     'settings.followup.life' => 'Vie entre deux messages',

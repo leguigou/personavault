@@ -147,22 +147,25 @@ foreach ($convs as $conv) {
         continue;
     }
 
-    if ((string) $conv['last_followup_at'] !== '') {
-        $lf = strtotime((string) $conv['last_followup_at'] . ' UTC') ?: 0;
-        if ($now->getTimestamp() - $lf < $minGap * 3600) {
-            $verbose && $say("#{$cid} : relance déjà faite il y a moins de {$minGap} h");
-            continue;
-        }
-    }
-
     // sans réponse, les relances finiraient par se répondre à elles-mêmes : on s'arrête
+    // (le message écrit à la demande du maître du jeu, en pleine conversation, ne compte pas)
     $stmt = db()->prepare("SELECT COUNT(*) FROM messages WHERE conversation_id = ? AND role = 'assistant' AND spontaneous = 1
-        AND id > (SELECT COALESCE(MAX(id), 0) FROM messages WHERE conversation_id = ? AND role = 'user')");
-    $stmt->execute([$cid, $cid]);
+        AND id <> ? AND id > (SELECT COALESCE(MAX(id), 0) FROM messages WHERE conversation_id = ? AND role = 'user')");
+    $stmt->execute([$cid, (int) ($conv['gm_relaunched_id'] ?? 0), $cid]);
     $streak = (int) $stmt->fetchColumn();
     if ($streak >= $maxStreak) {
         $verbose && $say("#{$cid} : {$streak} relance(s) déjà sans réponse (maximum {$maxStreak})");
         continue;
+    }
+
+    // sans réponse, on laisse de plus en plus d'espace : 12 h, puis 24 h, puis 48 h…
+    $gapHours = followup_min_gap_hours($minGap, $streak);
+    if ((string) $conv['last_followup_at'] !== '') {
+        $lf = strtotime((string) $conv['last_followup_at'] . ' UTC') ?: 0;
+        if ($now->getTimestamp() - $lf < $gapHours * 3600) {
+            $verbose && $say("#{$cid} : relance déjà faite il y a moins de {$gapHours} h");
+            continue;
+        }
     }
 
     $stmt = db()->prepare('SELECT * FROM personas WHERE id = ?');
