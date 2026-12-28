@@ -615,6 +615,26 @@ $questions = chat_opening_questions($conv, $messages, $totalMsgs);
                 <small class="hint"><?= e(t('chat.life.help')) ?></small>
             </section>
         <?php endif; ?>
+        <?php if (life_enabled()): ?>
+            <!-- ses histoires qui avancent sur plusieurs jours (src/stories.php) -->
+            <section class="sheet-card sheet-settings-group story-card" data-sheet-group="conversation" data-conversation-pane="character" data-story-card>
+                <div class="mem-head"><h3><?= e(t('chat.story.title', ['name' => $persona['name']])) ?></h3></div>
+                <?php require __DIR__ . '/story_list.php'; ?>
+                <details class="story-new">
+                    <summary><?= e(t('chat.story.add')) ?></summary>
+                    <form method="post" action="/chat/<?= (int) $conv['id'] ?>/story" class="sheet-directive" data-story-form>
+                        <input type="hidden" name="_token" value="<?= e($token) ?>">
+                        <input type="hidden" name="op" value="add">
+                        <label class="field"><span><?= e(t('chat.story.add_title')) ?></span>
+                            <input class="input" type="text" name="title" maxlength="80" required placeholder="<?= e(t('chat.story.add_title_placeholder')) ?>"></label>
+                        <label class="field"><span><?= e(t('chat.story.add_idea')) ?></span>
+                            <input class="input" type="text" name="idea" maxlength="200" placeholder="<?= e(t('chat.story.add_idea_placeholder')) ?>"></label>
+                        <button class="btn btn-ghost" type="submit"><?= e(t('chat.story.add_submit')) ?></button>
+                    </form>
+                </details>
+                <small class="hint"><?= e(t('chat.story.help', ['max' => STORY_MAX_STEPS])) ?></small>
+            </section>
+        <?php endif; ?>
         <section class="sheet-card sheet-settings-group" data-sheet-group="conversation" data-conversation-pane="character">
             <div class="mem-head"><h3><?= e(t('character.title')) ?></h3></div>
             <form method="post" action="/chat/<?= (int) $conv['id'] ?>/character" class="sheet-directive" data-character-form>

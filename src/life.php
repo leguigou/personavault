@@ -64,7 +64,8 @@ function life_context(int $pid, DateTimeImmutable $at): string
         }
     }
     $pending = array_map(static fn (array $e): string => '- ' . trim((string) $e['next']), life_pending($pid, $day));
-    if (!$lines && !$pending) {
+    $stories = story_context($pid, $day);
+    if (!$lines && !$pending && $stories === '') {
         return '';
     }
     $out = [];
@@ -74,6 +75,9 @@ function life_context(int $pid, DateTimeImmutable $at): string
     }
     if ($pending) {
         $out[] = "En suspens depuis les jours précédents (tu peux en donner des nouvelles) :\n" . implode("\n", $pending);
+    }
+    if ($stories !== '') {
+        $out[] = $stories;
     }
     return implode("\n", $out);
 }
@@ -129,6 +133,7 @@ function life_prompt(array $persona, array $prompts, DateTimeImmutable $day): st
     }
     $pid = (int) $persona['id'];
     $schedule = life_schedule($prompts, $pid, $day);
+    $stories = story_prompt_block($pid, $day->format('Y-m-d'));
 
     $stmt = db()->prepare("SELECT * FROM persona_life WHERE persona_id = ? AND day < ? AND day >= date(?, '-3 days') ORDER BY day, at");
     $stmt->execute([$pid, $day->format('Y-m-d'), $day->format('Y-m-d')]);
@@ -143,6 +148,7 @@ function life_prompt(array $persona, array $prompts, DateTimeImmutable $day): st
         . "\nEmploi du temps d'aujourd'hui (" . $jours[(int) $day->format('w')] . ") :\n"
         . ($schedule !== '' ? $schedule : '- non précisé : invente une journée cohérente avec sa fiche')
         . "\n\nCes derniers jours :\n" . ($before ? implode("\n", $before) : '- rien de noté')
+        . $stories
         . "\n\nInvente " . LIFE_EVENTS . " petits événements de sa journée d'aujourd'hui, répartis du matin au soir : "
         . "concrets, banals et crédibles (une rencontre, un contretemps, une bonne nouvelle, un détail du travail ou "
         . "de la maison), jamais de drame ni de rebondissement spectaculaire, cohérents avec sa fiche et son emploi du temps. "
@@ -150,8 +156,12 @@ function life_prompt(array $persona, array $prompts, DateTimeImmutable $day): st
         . "Chaque « fait » : une phrase courte au passé composé, à la première personne, avec un détail précis "
         . "(un prénom, un lieu, un objet). « suite » : ce qui reste en suspens et pourrait continuer les jours suivants, "
         . "ou une chaîne vide (au plus un ou deux événements ont une suite). "
-        . "« heure » : heure de l'événement au format HH:MM, pendant qu'il ou elle est éveillé(e).\n"
-        . 'Réponds uniquement par un objet JSON : {"events":[{"heure":"09:30","fait":"…","suite":""}]}';
+        . "« heure » : heure de l'événement au format HH:MM, pendant qu'il ou elle est éveillé(e)."
+        . ($stories !== ''
+            ? "\nRéponds uniquement par un objet JSON : "
+                . '{"events":[{"heure":"09:30","fait":"…","suite":"","histoire":null}],'
+                . '"histoires":[{"id":1,"etat":"…","prochaine":"…","dans":2,"fin":false}],"nouvelle":null}'
+            : "\n" . 'Réponds uniquement par un objet JSON : {"events":[{"heure":"09:30","fait":"…","suite":""}]}');
 }
 
 /**
@@ -175,7 +185,7 @@ function life_ensure(array $persona, array $prompts, DateTimeImmutable $now, arr
         ['role' => 'system', 'content' => life_prompt($persona, $prompts, $now)],
         ['role' => 'user', 'content' => 'Journée du ' . chat_llm_date($now->format('Y-m-d') . ' 12:00:00') . '.'],
     ];
-    $opts = ['purpose' => 'life', 'temperature' => 0.9, 'max_tokens' => 500, 'timeout' => 120,
+    $opts = ['purpose' => 'life', 'temperature' => 0.9, 'max_tokens' => 800, 'timeout' => 120,
         'reasoning_effort' => setting('chat_reasoning_effort', 'none')];
     try {
         try {
@@ -199,7 +209,9 @@ function life_ensure(array $persona, array $prompts, DateTimeImmutable $now, arr
         }
         $at = preg_match('/^(\d{1,2})[:h](\d{2})?/', trim((string) ($e['heure'] ?? '')), $m)
             ? sprintf('%02d:%02d', min(23, (int) $m[1]), min(59, (int) ($m[2] ?? 0))) : '12:00';
-        $events[] = [$at, mb_substr($fact, 0, 300), mb_substr(trim((string) ($e['suite'] ?? '')), 0, 200)];
+        $ref = $e['histoire'] ?? null;
+        $ref = $ref === 'nouvelle' ? 'nouvelle' : (is_numeric($ref) ? (int) $ref : 0);
+        $events[] = [$at, mb_substr($fact, 0, 300), mb_substr(trim((string) ($e['suite'] ?? '')), 0, 200), $ref];
         if (count($events) >= LIFE_EVENTS + 1) {
             break;
         }
@@ -207,16 +219,23 @@ function life_ensure(array $persona, array $prompts, DateTimeImmutable $now, arr
     if (!$events) {
         return 'erreur (aucun événement)';
     }
-    db_tx(static function (PDO $pdo) use ($pid, $day, $events): void {
+    db_tx(static function (PDO $pdo) use ($pid, $day, $events, $data): void {
         $exists = $pdo->prepare('SELECT 1 FROM persona_life WHERE persona_id = ? AND day = ?');
         $exists->execute([$pid, $day]);
         if ($exists->fetchColumn()) {
             return;
         }
         $insert = $pdo->prepare('INSERT INTO persona_life (persona_id, day, at, content, next) VALUES (?, ?, ?, ?, ?)');
-        foreach ($events as [$at, $fact, $next]) {
+        $ids = [];
+        $refs = [];
+        foreach ($events as $i => [$at, $fact, $next, $ref]) {
             $insert->execute([$pid, $day, $at, $fact, $next]);
+            $ids[$i] = (int) $pdo->lastInsertId();
+            if ($ref) {
+                $refs[$i] = $ref;
+            }
         }
+        story_apply($pdo, $pid, $day, $data, $refs, $ids);
         $pdo->prepare("DELETE FROM persona_life WHERE persona_id = ? AND day < date(?, ?)")
             ->execute([$pid, $day, '-' . LIFE_KEEP_DAYS . ' days']);
     });

@@ -610,6 +610,35 @@
         });
     });
 
+    // histoires du persona (volet Personnage) : actions sans recharger, liste rafraîchie par le serveur
+    document.querySelectorAll("[data-story-card]").forEach((card) => {
+        card.addEventListener("submit", async (e) => {
+            const form = e.target.closest("[data-story-form]");
+            if (!form) return;
+            e.preventDefault();
+            const body = new FormData(form);
+            if (e.submitter?.name) body.set(e.submitter.name, e.submitter.value);
+            if (body.get("op") === "delete" && !confirm(tr("chat.story_delete_confirm"))) return;
+            const buttons = form.querySelectorAll("button");
+            buttons.forEach((b) => { b.disabled = true; });
+            try {
+                const r = await fetch(form.action, { method: "POST", body, headers: { "X-Requested-With": "XMLHttpRequest" } });
+                const d = await r.json().catch(() => ({ ok: false }));
+                if (d.html) card.querySelector("[data-story-list]")?.replaceWith(Object.assign(document.createElement("div"), { innerHTML: d.html }).firstElementChild);
+                if (!r.ok || !d.ok) throw new Error(d.error || "");
+                toast(d.message || tr("chat.toggle_saved"));
+                if (body.get("op") === "add") {
+                    form.reset();
+                    form.closest("details")?.removeAttribute("open");
+                }
+            } catch (err) {
+                toast(err.message || tr("chat.toggle_failed"), true);
+            } finally {
+                buttons.forEach((b) => { b.disabled = false; });
+            }
+        });
+    });
+
     document.querySelectorAll("[data-scene-time]").forEach((form) => {
         const day = form.elements.scene_day;
         const time = form.elements.scene_time;

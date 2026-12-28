@@ -5882,6 +5882,17 @@ form:not(.is-dirty) .save-revert { display: none; }
 .life-list li { display: grid; grid-template-columns: 48px 1fr; gap: 8px; font-size: 13.5px; line-height: 1.45; }
 .life-at { color: var(--muted); font-variant-numeric: tabular-nums; }
 .life-next { display: block; color: var(--muted-2); margin-top: 2px; }
+.story-list { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 10px; }
+.story { padding: 10px 12px; border: 1px solid var(--border-soft); border-radius: 12px; font-size: 13.5px; line-height: 1.45; }
+.story.is-closed { opacity: .7; }
+.story-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.story-steps { color: var(--muted); font-size: 12px; white-space: nowrap; }
+.story p { margin: 4px 0 0; }
+.story-actions { display: flex; gap: 6px; justify-content: flex-end; margin-top: 6px; }
+.story-actions .btn-sm { padding: 4px 10px; font-size: 12px; }
+.story-empty { color: var(--muted); font-size: 13.5px; }
+.story-new { margin-bottom: 8px; }
+.story-new summary { cursor: pointer; color: var(--muted); font-size: 13.5px; margin-bottom: 8px; }
 
 /* maître du jeu (src/gm.php) : ses interventions dans le fil, masquables */
 .msg-gm {

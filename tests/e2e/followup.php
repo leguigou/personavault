@@ -219,11 +219,20 @@ set_setting('chat_followup_force_kind', '');
 set_setting('chat_followup_max_streak', '2');
 if (count($life) !== 3 || $lifeLogsBefore === 0 || $lifeLogs !== $lifeLogsBefore || !str_contains($system, "raconte ce qui t'est arrivé aujourd'hui vers 0h10")
     || !str_contains($system, "Ta journée jusqu'ici") || str_contains($system, 'grande toile bleue')
-    || $told !== ['Le galeriste de Lyon m’a appelée pour l’exposition.']) {
+    || $told !== ['Le galeriste de Lyon m’a appelée pour l’exposition.']
+    || !str_contains($system, 'nouvel épisode de ton histoire « L’exposition de Lyon »')
+    || !str_contains($system, '« L’exposition de Lyon » : Le galeriste veut voir ses toiles.')) {
     throw new RuntimeException('Vie du persona : journée générée une fois et racontée dans une anecdote (' . count($life)
         . " événements, $lifeLogsBefore/$lifeLogs appels, racontés : " . json_encode($told, JSON_UNESCAPED_UNICODE) . ")\n" . $system);
 }
 echo "OK : vie entre deux messages — journée du jour générée une fois, racontée dans une anecdote spontanée.\n";
+$story = $pdo->query("SELECT * FROM persona_stories WHERE persona_id = $personaId")->fetchAll();
+$linked = (int) $pdo->query("SELECT COUNT(*) FROM persona_life WHERE persona_id = $personaId AND story_id = " . (int) ($story[0]['id'] ?? 0))->fetchColumn();
+if (count($story) !== 1 || $story[0]['title'] !== 'L’exposition de Lyon' || $linked !== 1
+    || $story[0]['due_on'] !== chat_now()->modify('+2 days')->format('Y-m-d')) {
+    throw new RuntimeException('Histoires : une histoire ouverte avec la journée, son premier événement rattaché. ' . json_encode($story, JSON_UNESCAPED_UNICODE));
+}
+echo "OK : histoires qui avancent — ouverte avec la journée, racontée comme un épisode dans un message spontané.\n";
 
 // Maître du jeu : coupé par défaut ; activé, il relit le fil toutes les 3 réponses, écrit son
 // intervention dans le fil et joint sa note à la réponse suivante.

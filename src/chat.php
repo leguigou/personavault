@@ -2387,7 +2387,7 @@ function chat_build_messages(array $persona, array $personaPrompts, array $conv,
     $planning = chat_fit_text(planning_context($personaPrompts, (int) $persona['id'], chat_scene_now($conv, $now)), 160);
     $contextRoom -= chat_estimate_tokens($planning);
     // sa journée jusqu'ici et ce qui reste en suspens (src/life.php)
-    $life = chat_fit_text(life_context((int) $persona['id'], chat_scene_now($conv, $now)), min(160, max(0, intdiv($contextRoom, 4))));
+    $life = chat_fit_text(life_context((int) $persona['id'], chat_scene_now($conv, $now)), min(260, max(0, intdiv($contextRoom, 4))));
     $contextRoom -= chat_estimate_tokens($life);
 
     $pid = (int) $persona['id'];

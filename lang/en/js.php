@@ -354,6 +354,7 @@ return [
     'js.chat.unsent_edit' => 'Edit',
     'js.chat.unsent_online' => 'Back online: sending pending messages.',
     'js.chat.unsent_notice' => 'No connection: the message is kept. Tap “Retry”, or it will be sent when the network is back.',
+    'js.chat.story_delete_confirm' => 'Delete this story?',
     'js.chat.gm_label' => 'Game master',
     'js.chat.theme_saved' => 'Theme saved',
 ];
