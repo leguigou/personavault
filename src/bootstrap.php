@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 define('PV_ROOT', dirname(__DIR__));
-define('PV_SCHEMA_VERSION', 39);
+define('PV_SCHEMA_VERSION', 40);
 
 $GLOBALS['pv_config'] = require PV_ROOT . '/config.php';
 // surcharges de test (bin/selftest.php) : base et dossiers temporaires
@@ -404,6 +404,20 @@ function migrate(PDO $pdo): void
             )");
             $pdo->exec('CREATE INDEX IF NOT EXISTS idx_persona_stories ON persona_stories(persona_id, closed)');
             add_column_if_missing($pdo, 'persona_life', 'story_id', 'INTEGER DEFAULT NULL');
+        }
+        if ($version < 40) {
+            // corbeille du nettoyage des souvenirs de l'histoire (src/memclean.php)
+            $pdo->exec("CREATE TABLE IF NOT EXISTS memory_trash (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                persona_id INTEGER NOT NULL REFERENCES personas(id) ON DELETE CASCADE,
+                memory_id INTEGER NOT NULL,
+                data TEXT NOT NULL,
+                action TEXT NOT NULL DEFAULT 'delete',
+                reason TEXT NOT NULL DEFAULT '',
+                merged_into INTEGER DEFAULT NULL,
+                created_at TEXT NOT NULL DEFAULT (datetime('now'))
+            )");
+            $pdo->exec('CREATE INDEX IF NOT EXISTS idx_memory_trash ON memory_trash(persona_id, id)');
         }
         if ($version < PV_SCHEMA_VERSION) {
             $pdo->exec('PRAGMA user_version = ' . PV_SCHEMA_VERSION);
@@ -1655,6 +1669,7 @@ require_once __DIR__ . '/followup.php';
 require_once __DIR__ . '/planning.php';
 require_once __DIR__ . '/life.php';
 require_once __DIR__ . '/stories.php';
+require_once __DIR__ . '/memclean.php';
 require_once __DIR__ . '/gm.php';
 require_once __DIR__ . '/harness.php';
 require_once __DIR__ . '/psy.php';

@@ -283,4 +283,7 @@ return [
     'chat.theme.name.papier' => 'Papel',
     'chat.theme.name.nuit' => 'Noche estrellada',
     'chat.theme.name.epure' => 'Minimalista',
+    'chat.memclean.go' => 'Limpiar ahora',
+    'chat.memclean.never' => 'Limpieza de recuerdos de la historia: cada día, aún no ha pasado.',
+    'chat.memclean.last' => 'Última limpieza ({at}): {deleted} borrado(s), {merged} fusionado(s).',
 ];

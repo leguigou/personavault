@@ -504,4 +504,7 @@ return [
     'settings.expert.detail' => 'Réflexion et résumés, titres, mémoire de LM Studio, prompts internes, journal des échanges.',
     'settings.look.chat_theme' => 'Thème des discussions',
     'settings.look.chat_theme_help' => 'Thème par défaut. Chaque discussion peut avoir le sien (réglages de la discussion › Thème).',
+    'settings.facts.memclean' => 'Nettoyer chaque jour les souvenirs de l’histoire du persona',
+    'settings.facts.memclean_help' => 'Efface ce qui est réglé ou dépassé (promesse tenue, scène terminée), fusionne les doublons. Ne touche jamais aux souvenirs sur toi ni à ceux que tu as ajoutés. Tout reste 30 jours dans la corbeille.',
+    'logs.purpose.memclean' => 'Nettoyage des souvenirs',
 ];

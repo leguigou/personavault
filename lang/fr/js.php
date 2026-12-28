@@ -357,4 +357,5 @@ return [
     'js.chat.story_delete_confirm' => 'Effacer cette histoire ?',
     'js.chat.gm_label' => 'Maître du jeu',
     'js.chat.theme_saved' => 'Thème enregistré',
+    'js.chat.memclean_running' => 'Nettoyage…',
 ];

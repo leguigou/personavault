@@ -193,3 +193,30 @@ $token = csrf_token();
         <?php endforeach; ?>
     </div>
 <?php endif; ?>
+
+<!-- corbeille du nettoyage des souvenirs de l'histoire (src/memclean.php) -->
+<section class="memclean-trash" id="memclean">
+    <h2><?= e(t('memclean.trash_title')) ?></h2>
+    <p class="hint"><?= e(t('memclean.trash_intro', ['days' => MEMCLEAN_KEEP_DAYS])) ?></p>
+    <?php if (empty($trash)): ?>
+        <p class="hint"><?= e(t('memclean.trash_empty')) ?></p>
+    <?php else: ?>
+        <ul class="memclean-list">
+            <?php foreach ($trash as $tr): ?>
+                <li>
+                    <div class="memclean-txt">
+                        <span class="memclean-meta"><?= e((string) ($tr['persona_name'] ?? '')) ?> · <?= e([
+                            'merge'  => t('memclean.action.merge'),
+                            'expire' => t('memclean.action.expire'),
+                        ][(string) $tr['action']] ?? t('memclean.action.delete')) ?><?= trim((string) $tr['reason']) !== '' ? ' — ' . e((string) $tr['reason']) : '' ?></span>
+                        <span><?= e((string) ($tr['memory']['content'] ?? '')) ?></span>
+                    </div>
+                    <form method="post" action="/memories/trash/<?= (int) $tr['id'] ?>/restore">
+                        <input type="hidden" name="_token" value="<?= e($token) ?>">
+                        <button class="btn btn-ghost btn-sm" type="submit"><?= e(t('memclean.restore')) ?></button>
+                    </form>
+                </li>
+            <?php endforeach; ?>
+        </ul>
+    <?php endif; ?>
+</section>

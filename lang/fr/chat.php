@@ -284,4 +284,7 @@ return [
     'chat.theme.name.papier' => 'Papier',
     'chat.theme.name.nuit' => 'Nuit étoilée',
     'chat.theme.name.epure' => 'Épuré',
+    'chat.memclean.go' => 'Nettoyer maintenant',
+    'chat.memclean.never' => 'Nettoyage des souvenirs de l’histoire : chaque jour, pas encore passé.',
+    'chat.memclean.last' => 'Dernier nettoyage ({at}) : {deleted} effacé(s), {merged} fusionné(s).',
 ];

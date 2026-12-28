@@ -427,6 +427,7 @@ if ($path === '/settings/chat' && $method === 'POST') {
     set_setting('facts_idle_seconds', (string) max(10, min(600, (int) ($_POST['facts_idle_seconds'] ?? 45))));
     $fm = (string) ($_POST['facts_model'] ?? 'chat');
     set_setting('facts_model', in_array($fm, ['chat', 'remote'], true) ? $fm : 'chat');
+    set_setting('memclean_enabled', !empty($_POST['memclean_enabled']) ? '1' : '0');
 
     // un seul modèle en mémoire dans LM Studio (les autres déchargés à chaque changement)
     set_setting('lms_single_model', !empty($_POST['lms_single_model']) ? '1' : '0');

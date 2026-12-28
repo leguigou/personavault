@@ -357,4 +357,5 @@ return [
     'js.chat.story_delete_confirm' => 'Delete this story?',
     'js.chat.gm_label' => 'Game master',
     'js.chat.theme_saved' => 'Theme saved',
+    'js.chat.memclean_running' => 'Cleaning…',
 ];

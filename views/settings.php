@@ -717,6 +717,11 @@ $klipyHasKey = $keyPreviews['klipy'] !== '';
                     <small class="warn"><?= e(t('settings.model.remote_not_ready')) ?></small>
                 <?php endif; ?>
             </div>
+            <label class="check">
+                <input type="checkbox" name="memclean_enabled" value="1" <?= memclean_enabled() ? 'checked' : '' ?>>
+                <span><?= e(t('settings.facts.memclean')) ?></span>
+            </label>
+            <p class="hint"><?= e(t('settings.facts.memclean_help')) ?></p>
             </div>
         </details>
 

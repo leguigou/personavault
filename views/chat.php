@@ -566,6 +566,16 @@ $questions = chat_opening_questions($conv, $messages, $totalMsgs);
                 <input class="input" type="text" name="content" maxlength="200" placeholder="<?= e(t('chat.facts.add_placeholder')) ?>" aria-label="<?= e(t('chat.facts.add_label')) ?>">
                 <button class="btn btn-ghost btn-sm" type="submit"><?= e(t('chat.facts.add')) ?></button>
             </form>
+
+            <!-- nettoyage des souvenirs de l'histoire (src/memclean.php) -->
+            <?php $mcReport = json_decode((string) setting('memclean_report_' . (int) $persona['id'], ''), true); ?>
+            <div class="memclean-row" data-memclean data-url="/chat/<?= (int) $conv['id'] ?>/memclean">
+                <small class="hint" data-memclean-report><?= is_array($mcReport)
+                    ? e(t('chat.memclean.last', ['at' => chat_llm_date((string) $mcReport['at'] . ':00'),
+                        'deleted' => (int) $mcReport['deleted'] + (int) $mcReport['expired'], 'merged' => (int) $mcReport['merged']]))
+                    : e(t('chat.memclean.never')) ?></small>
+                <button class="btn btn-ghost btn-sm" type="button" data-memclean-go><?= e(t('chat.memclean.go')) ?></button>
+            </div>
         </section>
 
         <!-- recherche dans toutes les conversations du persona -->

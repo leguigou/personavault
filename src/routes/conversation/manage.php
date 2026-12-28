@@ -182,6 +182,24 @@ if (in_array($action, ['gm', 'gm-directive', 'gm-analyze'], true) && $method ===
     redirect('/chat/' . $cid);
 }
 
+/* --- nettoyage des souvenirs de l'histoire du persona, à la demande (src/memclean.php) --- */
+if ($action === 'memclean' && $method === 'POST') {
+    csrf_check_json();
+    session_write_close();
+    @set_time_limit(240);
+    header('Content-Type: application/json; charset=utf-8');
+    $r = memclean_run((int) $conv['persona_id'], facts_llm_config($cid));
+    echo json_encode([
+        'ok'      => $r['status'] !== 'error',
+        'error'   => $r['status'] === 'error' ? t('flash.memclean.failed', ['error' => mb_substr($r['error'], 0, 160)]) : '',
+        'message' => $r['status'] === 'nothing' ? t('flash.memclean.nothing') : t('flash.memclean.done', [
+            'deleted' => $r['deleted'] + $r['expired'], 'merged' => $r['merged'], 'temporary' => $r['temporary']]),
+        'removed' => $r['removed'],
+        'updated' => (object) $r['updated'],
+    ], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
 /* --- histoires du persona qui avancent sur plusieurs jours (src/stories.php) --- */
 if ($action === 'story' && $method === 'POST') {
     $ajax = ($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '') === 'XMLHttpRequest';

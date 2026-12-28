@@ -283,4 +283,7 @@ return [
     'chat.theme.name.papier' => 'Paper',
     'chat.theme.name.nuit' => 'Starry night',
     'chat.theme.name.epure' => 'Minimal',
+    'chat.memclean.go' => 'Clean up now',
+    'chat.memclean.never' => 'Story memories clean-up: daily, not run yet.',
+    'chat.memclean.last' => 'Last clean-up ({at}): {deleted} deleted, {merged} merged.',
 ];

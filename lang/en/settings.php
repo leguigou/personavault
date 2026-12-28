@@ -501,4 +501,7 @@ return [
     'settings.expert.detail' => 'Reasoning and summaries, titles, LM Studio memory, internal prompts, exchange log.',
     'settings.look.chat_theme' => 'Chat theme',
     'settings.look.chat_theme_help' => 'Default theme. Each chat can have its own (chat settings › Theme).',
+    'settings.facts.memclean' => 'Clean up the persona’s story memories every day',
+    'settings.facts.memclean_help' => 'Deletes what is settled or outdated (kept promise, finished scene), merges duplicates. Never touches memories about you or the ones you added. Everything stays 30 days in the bin.',
+    'logs.purpose.memclean' => 'Memory clean-up',
 ];

@@ -89,6 +89,21 @@ if (life_enabled() && !$dry) {
     }
 }
 
+// nettoyage des souvenirs de l'histoire : une fois par jour par persona qui a du nouveau (src/memclean.php)
+if (memclean_enabled() && !$dry) {
+    try {
+        $mcSt = lms_status();
+        if ($mcSt['reachable']) {
+            foreach (memclean_run_due(chat_now(), facts_llm_config()) as $mPid => $mOut) {
+                $say("persona #{$mPid} : nettoyage des souvenirs — " . ($mOut['status'] === 'error' ? 'erreur (' . $mOut['error'] . ')'
+                    : "{$mOut['deleted']} effacé(s), {$mOut['merged']} fusionné(s), {$mOut['temporary']} temporaire(s), {$mOut['expired']} expiré(s)"));
+            }
+        }
+    } catch (Throwable $e) {
+        $say('nettoyage des souvenirs impossible : ' . $e->getMessage());
+    }
+}
+
 if (setting('chat_followup_enabled', '1') !== '1') {
     $verbose && $say('relances spontanées désactivées');
     $beat('disabled');
