@@ -178,7 +178,8 @@ function followup_send(array $conv, array $persona, array $history, int $gap, ar
     $now = chat_now();
     $scene = chat_scene_now($conv, $now);
     $planState = planning_now(planning_body($prompts), (int) $persona['id'], $scene);
-    if ($planState !== null && $planState['sleeping']) {
+    // relance du maître du jeu (kind « gm ») : la conversation est en cours, le persona est éveillé
+    if ($planState !== null && $planState['sleeping'] && $pick['kind'] !== 'gm') {
         return ['status' => 'asleep', 'kind' => (string) ($pick['kind'] ?? ''), 'text' => '', 'error' => ''];
     }
     $planning = planning_context($prompts, (int) $persona['id'], $scene);
@@ -232,7 +233,7 @@ function followup_send(array $conv, array $persona, array $history, int $gap, ar
         $res = llm_request($messages, $cfg, [
             'purpose'          => 'followup',
             'temperature'      => max(0.7, (float) ($conv['temperature'] ?? 0.85)),
-            'max_tokens'       => $pick['kind'] === 'attention' ? 120 : 200,
+            'max_tokens'       => ['attention' => 120, 'gm' => 320][$pick['kind']] ?? 200,
             'timeout'          => 120,
             'reasoning_effort' => setting('chat_reasoning_effort', 'none'),
         ]);
@@ -257,7 +258,7 @@ function followup_send(array $conv, array $persona, array $history, int $gap, ar
             ], $cfg, [
                 'purpose'          => 'followup',
                 'temperature'      => min(1.2, max(0.7, (float) ($conv['temperature'] ?? 0.85)) + 0.15),
-                'max_tokens'       => $pick['kind'] === 'attention' ? 120 : 200,
+                'max_tokens'       => ['attention' => 120, 'gm' => 320][$pick['kind']] ?? 200,
                 'timeout'          => 120,
                 'reasoning_effort' => setting('chat_reasoning_effort', 'none'),
             ]);
@@ -269,8 +270,9 @@ function followup_send(array $conv, array $persona, array $history, int $gap, ar
             // le premier jet reste utilisable
         }
     }
-    if (mb_strlen($text) > 480) {
-        $text = mb_substr($text, 0, 480) . '…';
+    $cap = $pick['kind'] === 'gm' ? 900 : 480; // relance du maître du jeu : peut finir un message coupé
+    if (mb_strlen($text) > $cap) {
+        $text = mb_substr($text, 0, $cap) . '…';
     }
     $out['text'] = $text;
     if ($dry) {
@@ -285,7 +287,10 @@ function followup_send(array $conv, array $persona, array $history, int $gap, ar
     }
     try {
         // Les échanges récents ou le réglage peuvent avoir changé pendant la génération.
-        $stmt = db()->prepare("SELECT klipy_formats FROM conversations WHERE id = ? AND auto_followup = 1
+        // la relance du maître du jeu dépend de ses propres réglages, pas de ceux des messages spontanés
+        $stmt = db()->prepare($pick['kind'] === 'gm'
+            ? 'SELECT klipy_formats FROM conversations WHERE id = ? AND gm_enabled = 1 AND gm_trigger = 1'
+            : "SELECT klipy_formats FROM conversations WHERE id = ? AND auto_followup = 1
                                 AND NOT EXISTS (SELECT 1 FROM settings WHERE key = 'chat_followup_enabled' AND value <> '1')");
         $stmt->execute([$cid]);
         $formats = $stmt->fetchColumn();
@@ -295,7 +300,7 @@ function followup_send(array $conv, array $persona, array $history, int $gap, ar
             return $out;
         }
         $conv['klipy_formats'] = (int) $formats;
-        $klipyUrl = $pick['kind'] === 'attention' ? ''
+        $klipyUrl = in_array($pick['kind'], ['attention', 'gm'], true) ? ''
             : chat_spontaneous_klipy($cid, $persona, $conv, $lastUserMessage, $text, modelConfig: $cfg);
         $sent = db_tx(static function (PDO $pdo) use ($cid, $text, $res, $klipyUrl, $pick, $conv, $dueTopic, $now): bool {
             if ($dueTopic !== null) {
@@ -311,7 +316,7 @@ function followup_send(array $conv, array $persona, array $history, int $gap, ar
             if (!empty($pick['life_id'])) {
                 life_mark_told($pdo, (int) $pick['life_id']);
             }
-            if ($pick['kind'] === 'attention') {
+            if (in_array($pick['kind'], ['attention', 'gm'], true)) {
                 // une petite attention ne repousse pas la relance habituelle après un long silence
                 $pdo->prepare('UPDATE conversations SET unread = 1, updated_at = datetime("now") WHERE id = ?')->execute([$cid]);
             } else {

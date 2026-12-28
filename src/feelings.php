@@ -378,7 +378,7 @@ function feel_state(int $cid, array $persona, int $after = 0): array
     // notes du fil : humeur et réglages, et interventions du maître du jeu (src/gm.php)
     $stmt = db()->prepare("SELECT id, role, content FROM messages WHERE conversation_id = ? AND role IN ('notice', 'gm') AND id > ? ORDER BY id");
     $stmt->execute([$cid, $after]);
-    return ['ok' => true, 'feelings' => $f, 'pending' => feel_due($cid), 'drive' => !duo_can_spawn(),
+    return ['ok' => true, 'feelings' => $f, 'pending' => feel_due($cid), 'drive' => !duo_can_spawn(), 'gm_busy' => gm_busy($cid),
         'notices' => array_map(static fn (array $r): array => ['id' => (int) $r['id'], 'role' => (string) $r['role'], 'text' => (string) $r['content']], $stmt->fetchAll()),
         'colors' => duo_gauge_colors()];
 }

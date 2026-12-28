@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 define('PV_ROOT', dirname(__DIR__));
-define('PV_SCHEMA_VERSION', 37);
+define('PV_SCHEMA_VERSION', 38);
 
 $GLOBALS['pv_config'] = require PV_ROOT . '/config.php';
 // surcharges de test (bin/selftest.php) : base et dossiers temporaires
@@ -380,6 +380,11 @@ function migrate(PDO $pdo): void
             add_column_if_missing($pdo, 'conversations', 'gm_directive', "TEXT NOT NULL DEFAULT ''");
             add_column_if_missing($pdo, 'conversations', 'gm_note', "TEXT NOT NULL DEFAULT ''");
             add_column_if_missing($pdo, 'conversations', 'gm_analyzed_id', 'INTEGER NOT NULL DEFAULT 0');
+        }
+        if ($version < 38) {
+            // le maître du jeu peut faire écrire le persona aussitôt (src/gm.php)
+            add_column_if_missing($pdo, 'conversations', 'gm_trigger', 'INTEGER NOT NULL DEFAULT 1');
+            add_column_if_missing($pdo, 'conversations', 'gm_relaunched_id', 'INTEGER NOT NULL DEFAULT 0');
         }
         if ($version < PV_SCHEMA_VERSION) {
             $pdo->exec('PRAGMA user_version = ' . PV_SCHEMA_VERSION);

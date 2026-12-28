@@ -166,9 +166,9 @@ if (in_array($action, ['gm', 'gm-directive', 'gm-analyze'], true) && $method ===
         $from = $enabled && (int) ($conv['gm_enabled'] ?? 0) === 0
             ? (int) db()->query('SELECT COALESCE(MAX(id), 0) FROM messages WHERE conversation_id = ' . (int) $cid)->fetchColumn()
             : (int) ($conv['gm_analyzed_id'] ?? 0);
-        db()->prepare("UPDATE conversations SET gm_enabled = ?, gm_visible = ?, gm_analyzed_id = ?,
+        db()->prepare("UPDATE conversations SET gm_enabled = ?, gm_visible = ?, gm_trigger = ?, gm_analyzed_id = ?,
                        gm_note = CASE WHEN ? = 1 THEN gm_note ELSE '' END WHERE id = ?")
-            ->execute([$enabled, !empty($_POST['gm_visible']) ? 1 : 0, $from, $enabled, $cid]);
+            ->execute([$enabled, !empty($_POST['gm_visible']) ? 1 : 0, !empty($_POST['gm_trigger']) ? 1 : 0, $from, $enabled, $cid]);
     } else {
         db()->prepare('UPDATE conversations SET gm_directive = ? WHERE id = ?')
             ->execute([mb_substr(trim((string) ($_POST['gm_directive'] ?? '')), 0, 1000), $cid]);

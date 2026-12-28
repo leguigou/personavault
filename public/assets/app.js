@@ -6350,6 +6350,25 @@
             if (watching || maintenancePending) processChatQueue();
         };
 
+        // message écrit à la demande du maître du jeu (src/gm.php) : ajouté au fil sans recharger
+        window.addEventListener("pv:thread-refresh", async () => {
+            if (busy || opening) return;
+            try {
+                const d = await fetchChatJson(endpoint.replace(/\/send$/, "/messages") + "?limit=10", { cache: "no-store" }, 3500);
+                if (!d?.ok || busy || opening) return;
+                const existing = new Set([...scroll.querySelectorAll("[data-msg-id]")].map((el) => Number(el.dataset.msgId)));
+                const known = Math.max(0, ...existing);
+                let added = false;
+                for (const message of d.messages || []) {
+                    if (!message.id || message.id <= known || existing.has(message.id)) continue;
+                    clearIntro();
+                    scroll.insertBefore(renderMsg(message), scroll.querySelector(".is-unsent"));
+                    added = true;
+                }
+                if (added) scrollBottom(false);
+            } catch (err) { /* réseau coupé : le message apparaîtra au prochain chargement */ }
+        });
+
         const send = async (overrideText = null, mode = "auto", echo = true, regen = false, regenMid = null, regenReply = null, attachment = null, quote = null, godmode = false) => {
             const text = regen ? "" : (overrideText ?? input.value.trim());
             if (!regen && text === "" && !attachment) return;
@@ -7499,10 +7518,12 @@
                 try {
                     await post(url.replace(/\/feelings$/, "/gm-analyze"), {});
                 } catch (err) { /* sans effet : nouvel essai à la prochaine réponse */ }
-                load();
+                await load();
+                window.dispatchEvent(new CustomEvent("pv:thread-refresh"));
                 return;
             }
-            // passage en arrière-plan : on relit les notes du fil jusqu'à son intervention (2 min au plus)
+            // passage en arrière-plan : on relit les notes du fil jusqu'à son intervention, puis on attend
+            // la fin du passage (relance éventuelle du persona) pour ajouter son message (2 min au plus)
             const start = lastNotice;
             const until = Date.now() + 120000;
             clearTimeout(gmTimer);
@@ -7510,7 +7531,11 @@
                 gmTimer = setTimeout(async () => {
                     await load();
                     const arrived = [...(scroll?.querySelectorAll(".msg-gm[data-msg-id]") || [])].some((n) => Number(n.dataset.msgId) > start);
-                    if (!arrived && Date.now() < until) poll();
+                    if ((!arrived || fstate?.gm_busy) && Date.now() < until) {
+                        poll();
+                        return;
+                    }
+                    window.dispatchEvent(new CustomEvent("pv:thread-refresh"));
                 }, 4000);
             };
             poll();
