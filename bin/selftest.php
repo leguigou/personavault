@@ -234,7 +234,53 @@ try {
     $check(story_close($pidL, (int) $sOpen[1]['id'], true) && count(story_open($pidL)) === 0
         && db()->query("SELECT story_id FROM persona_life WHERE id = $sEv2")->fetchColumn() === null,
         'histoire effacée : plus en cours, ses événements restent sans lien');
+
+    echo "Nettoyage des souvenirs de l'histoire\n";
+    $mcIds = [];
+    foreach (['Vie Test a promis de dire dès que Lucas répond.', 'Vie Test a promis de dire ce que Lucas répondra.',
+        'Vie Test a peur des orages depuis l’enfance.', 'Vie Test attend un colis cette semaine.',
+        'Vie Test est ce soir au concert de Léa.', 'Vie Test a une sœur, Inès.'] as $mcText) {
+        $mcIds[] = facts_add($pidL, $mcText);
+    }
+    $mcManual = facts_add($pidL, 'Vie Test a grandi à Brest.');
+    db()->exec("UPDATE user_memories SET subject = 'story' WHERE id IN (" . implode(',', [...$mcIds, $mcManual]) . ')');
+    facts_guard_set($mcManual, ['origin' => 'manual']);
+    $mcUser = facts_add($pidL, 'L’utilisateur aime le jazz.');
+    $mcCand = memclean_candidates($pidL);
+    $check(count($mcCand) === 6 && !in_array($mcManual, array_column($mcCand, 'id')) && !in_array($mcUser, array_column($mcCand, 'id')),
+        'seuls les souvenirs de l’histoire non ajoutés par l’utilisateur sont candidats');
+    $mcToday = chat_now()->format('Y-m-d');
+    $mcOut = memclean_apply($pidL, [
+        'fusionner' => [['ids' => [$mcIds[1], $mcIds[0]], 'texte' => 'Vie Test a promis de raconter la réponse de Lucas.', 'raison' => 'doublon']],
+        'supprimer' => [['id' => $mcIds[4], 'raison' => 'soirée terminée'], ['id' => $mcIds[2], 'raison' => 'trop'],
+            ['id' => $mcManual, 'raison' => 'interdit'], ['id' => $mcIds[0], 'raison' => 'déjà fusionné']],
+        'temporaire' => [['id' => $mcIds[3], 'jours' => 5]],
+    ], $mcCand, $mcToday);
+    $mcLeft = array_column(db()->query("SELECT id, content, expires_at FROM user_memories WHERE persona_id = $pidL")->fetchAll(), null, 'id');
+    $check($mcOut['merged'] === 1 && $mcOut['deleted'] === 2 && $mcOut['temporary'] === 1
+        && $mcLeft[$mcIds[0]]['content'] === 'Vie Test a promis de raconter la réponse de Lucas.' && !isset($mcLeft[$mcIds[1]])
+        && !isset($mcLeft[$mcIds[4]]) && !isset($mcLeft[$mcIds[2]]) && isset($mcLeft[$mcManual]) && isset($mcLeft[$mcUser])
+        && $mcLeft[$mcIds[3]]['expires_at'] === (new DateTimeImmutable($mcToday))->modify('+5 days')->format('Y-m-d'),
+        'fusion dans le plus ancien, effacements (un tiers au plus), temporaire ; souvenirs protégés intacts');
+    $mcTrash = memclean_trash($pidL);
+    $mcDeleted = array_values(array_filter($mcTrash, static fn ($t) => (int) $t['memory_id'] === $mcIds[4]));
+    $check(count($mcTrash) === 3 && $mcDeleted && $mcDeleted[0]['reason'] === 'soirée terminée'
+        && memclean_restore((int) $mcDeleted[0]['id'])
+        && db()->query('SELECT content FROM user_memories WHERE id = ' . $mcIds[4])->fetchColumn() === 'Vie Test est ce soir au concert de Léa.'
+        && count(memclean_trash($pidL)) === 2, 'corbeille : raison gardée, souvenir restauré avec son numéro');
+    db()->prepare("UPDATE user_memories SET expires_at = date('now', '-10 days') WHERE id = ?")->execute([$mcIds[3]]);
+    $check(memclean_sweep($pidL, $mcToday) === [$mcIds[3]] && count(memclean_trash($pidL)) === 3,
+        'souvenir expiré depuis une semaine : à la corbeille sans modèle');
+    $mcNew = facts_add($pidL, 'Vie Test a adopté un chat, Pilou.');
+    db()->exec("UPDATE user_memories SET subject = 'story' WHERE id = $mcNew");
+    set_setting('memclean_at_' . $pidL, '0');
+    $check(memclean_due($pidL, chat_now()), 'passage automatique dû : du nouveau depuis le dernier');
+    set_setting('memclean_at_' . $pidL, (string) (time() + 5));
+    $check(!memclean_due($pidL, chat_now()->modify('+21 hours')), 'pas de passage sans nouveau souvenir');
     db()->prepare('DELETE FROM personas WHERE id = ?')->execute([$pidL]);
+    $check((int) db()->query("SELECT COUNT(*) FROM memory_trash WHERE persona_id = $pidL")->fetchColumn() === 0
+        && (int) db()->query("SELECT COUNT(*) FROM user_memories WHERE persona_id = $pidL")->fetchColumn() === 0,
+        'persona supprimé : ses souvenirs et sa corbeille partent avec lui');
     $check((int) db()->query("SELECT COUNT(*) FROM persona_life WHERE persona_id = $pidL")->fetchColumn() === 0,
         'persona supprimé : sa journée part avec lui');
 

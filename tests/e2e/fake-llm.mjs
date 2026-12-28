@@ -310,6 +310,16 @@ http.createServer(async (req, res) => {
                 evenement: 'Un orage éclate au-dessus de l’atelier.',
                 relancer: system.includes('semble coupé'),
             });
+        } else if (system.startsWith('Tu fais le ménage dans les souvenirs de l\'histoire')) {
+            // nettoyage : la promesse sur Lucas est réglée, les deux souvenirs du concert sont des doublons
+            const user = String(j.messages?.[1]?.content ?? '');
+            const id = (re) => Number((user.match(re) || [])[1] || 0);
+            text = JSON.stringify({
+                supprimer: [{ id: id(/#(\d+) \([^)]*\) \S+ a promis/), raison: 'Lucas a répondu' }],
+                fusionner: [{ ids: [id(/#(\d+) \([^)]*\) \S+ joue au concert/), id(/#(\d+) \([^)]*\) \S+ chante au concert/)],
+                    texte: 'Camille joue et chante au concert de Léa samedi.', raison: 'doublon' }],
+                temporaire: [],
+            });
         } else if (system.startsWith("Tu imagines la journée d'un personnage")) {
             // histoires qui avancent : une nouvelle s'ouvre avec l'appel du galeriste
             const stories = system.includes('ouvrir une nouvelle histoire');

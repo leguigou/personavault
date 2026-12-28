@@ -14,6 +14,7 @@ if ($path === '/memories' && $method === 'GET') {
     render('memories', [
         'title'    => t('labels.title.memories'),
         'rows'     => $rows,
+        'trash'    => memclean_trash(),
         'q'        => $q,
         'personas' => $personas,
         'stats'    => [
@@ -41,6 +42,14 @@ if ($path === '/memories' && $method === 'POST') {
     ), ['origin' => 'manual']);
     flash('ok', t('flash.memory.added'));
     redirect('/memories');
+}
+
+// corbeille du nettoyage des souvenirs de l'histoire (src/memclean.php)
+if (preg_match('#^/memories/trash/(\d+)/restore$#', $path, $m) && $method === 'POST') {
+    csrf_check();
+    $ok = memclean_restore((int) $m[1]);
+    flash($ok ? 'ok' : 'error', $ok ? t('flash.memclean.restored') : t('flash.memclean.restore_failed'));
+    redirect('/memories#memclean');
 }
 
 if (preg_match('#^/memories/(\d+)(?:/(\w+))?$#', $path, $m) && $method === 'POST') {

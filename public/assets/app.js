@@ -610,6 +610,36 @@
         });
     });
 
+    // nettoyage des souvenirs de l'histoire, à la demande : la liste suit sans recharger
+    document.querySelectorAll("[data-memclean]").forEach((row) => {
+        const btn = row.querySelector("[data-memclean-go]");
+        const box = row.closest("[data-fact-box]");
+        btn?.addEventListener("click", async () => {
+            const label = btn.textContent;
+            btn.disabled = true;
+            btn.textContent = tr("chat.memclean_running");
+            try {
+                const body = new FormData();
+                body.set("_token", box?.dataset.token || "");
+                const r = await fetch(row.dataset.url, { method: "POST", body, headers: { "X-Requested-With": "XMLHttpRequest" } });
+                const d = await r.json().catch(() => ({ ok: false }));
+                if (!r.ok || !d.ok) throw new Error(d.error || "");
+                (d.removed || []).forEach((id) => box?.querySelector(`[data-fid="${Number(id)}"]`)?.remove());
+                for (const [id, text] of Object.entries(d.updated || {})) {
+                    const txt = box?.querySelector(`[data-fid="${Number(id)}"] .fact-txt`);
+                    if (txt) txt.textContent = (txt.textContent.includes(" · ") ? txt.textContent.split(" · ")[0] + " · " : "") + text;
+                }
+                row.querySelector("[data-memclean-report]").textContent = d.message;
+                toast(d.message);
+            } catch (err) {
+                toast(err.message || tr("chat.toggle_failed"), true);
+            } finally {
+                btn.disabled = false;
+                btn.textContent = label;
+            }
+        });
+    });
+
     // histoires du persona (volet Personnage) : actions sans recharger, liste rafraîchie par le serveur
     document.querySelectorAll("[data-story-card]").forEach((card) => {
         card.addEventListener("submit", async (e) => {

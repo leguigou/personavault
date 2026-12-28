@@ -502,4 +502,7 @@ return [
     'settings.expert.detail' => 'Razonamiento y resúmenes, títulos, memoria de LM Studio, prompts internos, registro.',
     'settings.look.chat_theme' => 'Tema de las conversaciones',
     'settings.look.chat_theme_help' => 'Tema por defecto. Cada conversación puede tener el suyo (ajustes de la conversación › Tema).',
+    'settings.facts.memclean' => 'Limpiar cada día los recuerdos de la historia de la persona',
+    'settings.facts.memclean_help' => 'Borra lo resuelto o superado (promesa cumplida, escena terminada), fusiona duplicados. Nunca toca los recuerdos sobre ti ni los que añadiste. Todo queda 30 días en la papelera.',
+    'logs.purpose.memclean' => 'Limpieza de recuerdos',
 ];

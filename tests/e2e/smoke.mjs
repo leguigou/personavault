@@ -209,6 +209,14 @@ await post('/chat/1/directive', { directive: 'Consigne de test pour cette conver
         && !empty.ok && closed.ok && closed.html.includes('is-closed') && page.includes('data-story-card') && page.includes('Le concours de pâtisserie')
         && removed.ok && !removed.html.includes('Le concours de pâtisserie'), 'histoires : lancer, arrêter, effacer depuis le volet Personnage');
 }
+{
+    // nettoyage des souvenirs de l'histoire à la demande, corbeille sur la page Souvenirs
+    const mc = await (await http('/chat/1/memclean', { method: 'POST', ajax: true, form: { _token: csrf } })).json();
+    const room = await (await http('/chat/1')).text();
+    const mem = await (await http('/memories')).text();
+    expect(mc.ok && typeof mc.message === 'string' && Array.isArray(mc.removed) && room.includes('data-memclean-go')
+        && mem.includes('id="memclean"'), 'nettoyage des souvenirs : bouton, passage à la demande, corbeille');
+}
 await post('/chat/1/facts-toggle', { enabled: '0' });
 await post('/chat/1/facts-toggle', { enabled: '1' }, '/chat/1/facts-toggle (2)');
 const comp = JSON.parse(await post('/chat/1/compress', { force: '1' }));

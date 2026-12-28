@@ -253,6 +253,27 @@ if (count($story) !== 1 || $story[0]['title'] !== 'L’exposition de Lyon' || $l
 }
 echo "OK : histoires qui avancent — ouverte avec la journée, racontée comme un épisode dans un message spontané.\n";
 
+// Nettoyage des souvenirs de l'histoire : promesse réglée effacée, doublons fusionnés, souvenir
+// ajouté par l'utilisateur intact ; tout va dans la corbeille, d'où on peut restaurer.
+$mc = [];
+foreach (['Camille a promis de dire dès que Lucas répond.', 'Camille joue au concert de Léa samedi.',
+    'Camille chante au concert de Léa samedi.', 'Camille a peur des orages.'] as $mcText) {
+    $mc[] = $id = facts_add($personaId, $mcText);
+    $pdo->exec("UPDATE user_memories SET subject = 'story' WHERE id = $id");
+}
+$mcMine = facts_add($personaId, 'Camille a promis de venir à mon anniversaire.');
+$pdo->exec("UPDATE user_memories SET subject = 'story' WHERE id = $mcMine");
+facts_guard_set($mcMine, ['origin' => 'manual']);
+$mcOut = memclean_run($personaId, facts_llm_config($cid));
+$mcLeft = array_column($pdo->query("SELECT id, content FROM user_memories WHERE persona_id = $personaId AND subject = 'story'")->fetchAll(), 'content', 'id');
+$mcLog = (int) $pdo->query("SELECT COUNT(*) FROM llm_logs WHERE purpose = 'memclean'")->fetchColumn();
+if ($mcOut['status'] !== 'done' || $mcOut['deleted'] !== 1 || $mcOut['merged'] !== 1 || isset($mcLeft[$mc[0]]) || isset($mcLeft[$mc[2]])
+    || ($mcLeft[$mc[1]] ?? '') !== 'Camille joue et chante au concert de Léa samedi.' || !isset($mcLeft[$mc[3]], $mcLeft[$mcMine])
+    || count(memclean_trash($personaId)) !== 2 || $mcLog !== 1 || memclean_due($personaId, chat_now())) {
+    throw new RuntimeException('Nettoyage des souvenirs : ' . json_encode([$mcOut, $mcLeft, $mcLog], JSON_UNESCAPED_UNICODE));
+}
+echo "OK : nettoyage des souvenirs — promesse réglée effacée, doublons fusionnés, souvenirs de l’utilisateur intacts, corbeille.\n";
+
 // Maître du jeu : coupé par défaut ; activé, il relit le fil toutes les 3 réponses, écrit son
 // intervention dans le fil et joint sa note à la réponse suivante.
 $gmBefore = gm_due($cid);

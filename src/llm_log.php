@@ -26,6 +26,7 @@ function llm_log_purposes(): array
         'chat'      => t('logs.purpose.chat'),
         'fallback'  => t('logs.purpose.fallback'),
         'memory'    => t('logs.purpose.memory'),
+        'memclean'  => t('logs.purpose.memclean'),
         'facts'     => t('logs.purpose.facts'),
         'title'     => t('logs.purpose.title'),
         'followup'  => t('logs.purpose.followup'),

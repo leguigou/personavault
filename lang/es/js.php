@@ -357,4 +357,5 @@ return [
     'js.chat.story_delete_confirm' => '¿Borrar esta historia?',
     'js.chat.gm_label' => 'Director de juego',
     'js.chat.theme_saved' => 'Tema guardado',
+    'js.chat.memclean_running' => 'Limpiando…',
 ];
