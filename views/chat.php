@@ -678,6 +678,10 @@ $questions = chat_opening_questions($conv, $messages, $totalMsgs);
                     <input type="checkbox" name="gm_visible" value="1" <?= (int) ($conv['gm_visible'] ?? 1) === 1 ? 'checked' : '' ?>>
                     <span><?= e(t('chat.gm.visible')) ?></span>
                 </label>
+                <label class="check">
+                    <input type="checkbox" name="gm_trigger" value="1" <?= (int) ($conv['gm_trigger'] ?? 1) === 1 ? 'checked' : '' ?>>
+                    <span><?= e(t('chat.gm.trigger')) ?></span>
+                </label>
                 <div class="form-actions" data-autosave-fallback>
                     <button class="btn btn-primary btn-sm" type="submit"><?= e(t('chat.sheet.save')) ?></button>
                 </div>

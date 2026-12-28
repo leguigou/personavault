@@ -304,9 +304,11 @@ http.createServer(async (req, res) => {
         } else if (system.startsWith("Tu es le maître du jeu discret")) {
             text = JSON.stringify({
                 constat: system.includes('commencent pareil') ? 'Camille répète les mêmes débuts.' : 'Échange calme.',
-                note: system.includes('Consigne de l\'utilisateur pour toi (prioritaire) : Parle du Japon')
+                note: system.includes('semble coupé') ? 'Camille pourrait finir sa phrase sur la galerie.'
+                    : system.includes('Consigne de l\'utilisateur pour toi (prioritaire) : Parle du Japon')
                     ? 'Camille pourrait raconter son projet de voyage au Japon.' : 'Camille pourrait demander à l’utilisateur comment s’est passé son concert.',
                 evenement: 'Un orage éclate au-dessus de l’atelier.',
+                relancer: system.includes('semble coupé'),
             });
         } else if (system.startsWith("Tu imagines la journée d'un personnage")) {
             text = JSON.stringify({ events: [

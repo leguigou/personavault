@@ -252,6 +252,27 @@ if ($gmBefore || !$gmDue || !$gmDone || gm_due($cid)
     || str_contains(json_encode(array_slice($gmBuilt['messages'], 1, -1), JSON_UNESCAPED_UNICODE), 'Camille répète')) {
     throw new RuntimeException('Maître du jeu : passage, intervention dans le fil et note pour la réponse suivante. ' . json_encode([$gmBefore, $gmDue, $gmDone, $gmRow, $gmLine], JSON_UNESCAPED_UNICODE));
 }
-$pdo->exec("UPDATE conversations SET gm_enabled = 0, gm_note = '' WHERE id = $cid");
+$gmSpont = (int) $pdo->query("SELECT COUNT(*) FROM messages WHERE conversation_id = $cid AND spontaneous = 1")->fetchColumn();
 echo "OK : maître du jeu — relit le fil toutes les 3 réponses, intervient dans le fil, guide la réponse suivante.\n";
+
+// Relance : message du persona coupé → le maître du jeu le fait écrire aussitôt (case cochée par défaut),
+// une seule fois ; la note a servi et s'efface.
+foreach (['Le vernissage approche.', 'J’ai encadré trois toiles.', 'Et puis à la galerie, le directeur m’a dit que'] as $line) {
+    $say->execute([$cid, 'user', 'Raconte !']);
+    $say->execute([$cid, 'assistant', $line]);
+}
+$cutId = (int) $pdo->lastInsertId();
+$gmRelaunched = gm_analyze($cid);
+$gmAfter = $pdo->query("SELECT gm_note, gm_relaunched_id, gm_trigger FROM conversations WHERE id = $cid")->fetch();
+$gmNew = $pdo->query("SELECT id, content, spontaneous FROM messages WHERE conversation_id = $cid AND role = 'assistant' ORDER BY id DESC LIMIT 1")->fetch();
+$gmFollow = json_decode(end($followupRequests()) ?: '[]', true, 512, JSON_THROW_ON_ERROR)[0]['content'] ?? '';
+$gmSpontAfter = (int) $pdo->query("SELECT COUNT(*) FROM messages WHERE conversation_id = $cid AND spontaneous = 1")->fetchColumn();
+if (!$gmRelaunched || (int) $gmAfter['gm_trigger'] !== 1 || (int) $gmNew['id'] <= $cutId || (int) $gmNew['spontaneous'] !== 1
+    || (int) $gmAfter['gm_relaunched_id'] !== (int) $gmNew['id'] || $gmAfter['gm_note'] !== '' || $gmSpontAfter !== $gmSpont + 1
+    || !str_contains($gmFollow, "reprends exactement là où il s'est arrêté") || !str_contains($gmFollow, 'finir sa phrase sur la galerie')
+    || gm_due($cid)) {
+    throw new RuntimeException('Maître du jeu : relance du persona après un message coupé. ' . json_encode([$gmAfter, $gmNew, $gmSpont, $gmSpontAfter], JSON_UNESCAPED_UNICODE));
+}
+$pdo->exec("UPDATE conversations SET gm_enabled = 0, gm_note = '' WHERE id = $cid");
+echo "OK : maître du jeu — fait écrire le persona aussitôt quand son message est coupé, une seule fois.\n";
 

@@ -82,7 +82,7 @@ function gm_signals(array $history): array
 }
 
 /** Consigne du maître du jeu. */
-function gm_prompt(array $conv, array $persona, string $life, array $signals): string
+function gm_prompt(array $conv, array $persona, string $life, array $signals, bool $canRelaunch = false): string
 {
     $name = (string) $persona['name'];
     $about = trim((string) $persona['tagline'] . "\n" . mb_substr(trim((string) $persona['description']), 0, 500));
@@ -110,7 +110,48 @@ function gm_prompt(array $conv, array $persona, string $life, array $signals): s
         . "- « evenement » : rarement (au plus une fois sur trois), un petit événement de la scène autour de {$name}, "
         . "raconté à la 3e personne "
         . "(un bruit, un appel, la météo, un imprévu banal), une phrase au présent cohérente avec l'heure ; sinon une chaîne vide.\n"
-        . 'Réponds uniquement par un objet JSON : {"constat":"…","note":"…","evenement":""}';
+        . ($canRelaunch
+            ? "- « relancer » : true si {$name} doit écrire tout de suite un second message, sans attendre l'utilisateur : "
+                . "son dernier message est coupé au milieu d'une phrase, ou il est vraiment naturel qu'il ou elle enchaîne "
+                . "(une pensée qui suit, une précision, une photo promise) ; la note dit alors ce que contient ce message. "
+                . "Sinon false, ce qui est le cas le plus fréquent.\n"
+                . 'Réponds uniquement par un objet JSON : {"constat":"…","note":"…","evenement":"","relancer":false}'
+            : 'Réponds uniquement par un objet JSON : {"constat":"…","note":"…","evenement":""}');
+}
+
+/** Dernier message du persona coupé au milieu d'une phrase (fin sans ponctuation). */
+function gm_looks_cut(string $text): bool
+{
+    $text = rtrim($text);
+    return $text !== '' && (bool) preg_match('/[\p{L}\p{N},;:\-–]$/u', $text);
+}
+
+/** Consigne du second message écrit à la demande du maître du jeu. */
+function gm_relaunch_pick(string $note, bool $cut): array
+{
+    return [
+        'kind'  => 'gm',
+        'text'  => 'Cette fois, tu envoies un second message juste après le précédent, comme un deuxième SMS. '
+            . ($cut ? "Ton message précédent s'est arrêté au milieu d'une phrase : reprends exactement là où il s'est arrêté, "
+                . 'sans répéter le début, et termine ta pensée. ' : '')
+            . 'Suis cette indication du maître du jeu, sans jamais la mentionner : ' . $note,
+        'topic' => true,
+    ];
+}
+
+/** Passage en cours (verrou tenu) : la page attend son intervention, puis une éventuelle relance. */
+function gm_busy(int $cid): bool
+{
+    $lock = @fopen(PV_ROOT . '/storage/gm-' . $cid . '.lock', 'c');
+    if ($lock === false) {
+        return false;
+    }
+    $free = flock($lock, LOCK_EX | LOCK_NB);
+    if ($free) {
+        flock($lock, LOCK_UN);
+    }
+    fclose($lock);
+    return !$free;
 }
 
 /**
@@ -146,8 +187,16 @@ function gm_analyze(int $cid): bool
             . mb_substr(trim(chat_history_text($m)), 0, 500), $history);
         $life = life_context((int) $persona['id'], chat_scene_now($conv, chat_now()));
         $signals = gm_signals($history);
+        // relance possible : réglage coché, dernier message du persona, pas déjà une relance
+        $lastMsg = end($history);
+        $canRelaunch = (int) ($conv['gm_trigger'] ?? 1) === 1 && $lastMsg['role'] === 'assistant'
+            && $lastId !== (int) ($conv['gm_relaunched_id'] ?? 0);
+        $cut = $canRelaunch && gm_looks_cut((string) $lastMsg['content']);
+        if ($cut) {
+            $signals[] = "le dernier message de {$name} semble coupé au milieu d'une phrase";
+        }
         $messages = [
-            ['role' => 'system', 'content' => gm_prompt($conv, $persona, $life, $signals)],
+            ['role' => 'system', 'content' => gm_prompt($conv, $persona, $life, $signals, $canRelaunch)],
             ['role' => 'user', 'content' => "Derniers échanges :\n" . implode("\n", $lines)],
         ];
         $cfg = chat_llm_config_for(chat_with_persona($conv, $persona));
@@ -186,11 +235,37 @@ function gm_analyze(int $cid): bool
                 $pdo->prepare("INSERT INTO messages (conversation_id, role, content) VALUES (?, 'gm', ?)")->execute([$cid, $shown]);
             }
         });
+        $relaunch = $canRelaunch && $note !== '' && filter_var($data['relancer'] ?? false, FILTER_VALIDATE_BOOLEAN);
+        if ($relaunch) {
+            gm_relaunch($cid, $persona, $lastId, $note, $cut, $cfg);
+        }
         return trim($hidden) !== '';
     } finally {
         flock($lock, LOCK_UN);
         fclose($lock);
     }
+}
+
+/**
+ * Le persona écrit aussitôt le message demandé par le maître du jeu (message spontané),
+ * si personne n'a écrit depuis le passage. La note a alors servi : elle s'efface.
+ */
+function gm_relaunch(int $cid, array $persona, int $lastId, string $note, bool $cut, array $cfg): bool
+{
+    $history = fetch_messages($cid, CHAT_MIN_RECENT, 0, true);
+    $last = end($history);
+    if (!$last || (int) $last['id'] !== $lastId || $last['role'] !== 'assistant') {
+        return false;
+    }
+    $gap = max(30, chat_now()->getTimestamp() - (strtotime((string) $last['created_at'] . ' UTC') ?: 0));
+    $r = followup_send(chat_conv_effective($cid), $persona, $history, $gap, $cfg, gm_relaunch_pick($note, $cut));
+    if ($r['status'] !== 'sent') {
+        return false;
+    }
+    $newId = (int) db()->query("SELECT COALESCE(MAX(id), 0) FROM messages WHERE conversation_id = $cid AND role = 'assistant'")->fetchColumn();
+    db()->prepare("UPDATE conversations SET gm_relaunched_id = ?, gm_analyzed_id = MAX(gm_analyzed_id, ?), gm_note = '' WHERE id = ?")
+        ->execute([$newId, $newId, $cid]);
+    return true;
 }
 
 /** Pour le bloc <contexte> de la prochaine réponse ('' sans note). */
