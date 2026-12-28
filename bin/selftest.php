@@ -162,6 +162,14 @@ try {
         && !followup_is_hollow('Mon frère vient de rater son train, il m’appelle en panique.', ['Ce matin au marché, j’ai trouvé des figues.']),
         'même début ou mêmes mots qu’un message spontané récent = redite');
 
+    echo "Réponse coupée\n";
+    $check(cut_suggested_tokens(400) === 600 && cut_suggested_tokens(1000) === 1500 && cut_suggested_tokens(150) === 350
+        && cut_suggested_tokens(4000) === 4096, 'longueur proposée : ×1,5 (au moins +200), plafonnée');
+    $check(cut_join('Hier soir, j’ai vraiment', 'j’ai vraiment repensé au lac.') === 'Hier soir, j’ai vraiment repensé au lac.'
+        && cut_join('Je prends ma veste,', 'et je sors.') === 'Je prends ma veste, et je sors.'
+        && cut_join('C’est l’', 'atelier qui brûle !') === 'C’est l’atelier qui brûle !'
+        && cut_join('Attends', '… voilà.') === 'Attends… voilà.', 'suite recollée sans répéter la fin ni mal placer les espaces');
+
     echo "Relances qui n'insistent pas\n";
     $fuH = [['id' => 1, 'role' => 'user', 'content' => 'a'], ['id' => 2, 'role' => 'assistant', 'content' => 'b'],
         ['id' => 3, 'role' => 'assistant', 'content' => 'c', 'spontaneous' => 1], ['id' => 4, 'role' => 'assistant', 'content' => 'd', 'spontaneous' => 1]];

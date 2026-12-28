@@ -6428,6 +6428,68 @@
             } catch (err) { /* réseau coupé : le message apparaîtra au prochain chargement */ }
         });
 
+        // réponse coupée par la limite de longueur (src/cut_reply.php) : proposer d'augmenter la limite
+        // du persona et de terminer la phrase dans la même bulle
+        const offerCutFix = (reply) => {
+            const never = "pv-cut-never-" + (chat.dataset.personaId || "");
+            if (!reply?.id || localStorage.getItem(never) === "1") {
+                notice(tr("chat.output_limit"));
+                return;
+            }
+            setTimeout(async () => {
+                const current = Number(chat.dataset.maxTokens) || 400;
+                const next = Number(chat.dataset.maxTokensNext) || current;
+                const raise = next > current;
+                const name = chat.dataset.name || "";
+                const choice = await pvModal.open({
+                    title: tr("chat.cut_title"),
+                    text: raise ? tr("chat.cut_text", { name, count: current, next }) : tr("chat.cut_text_max", { name, count: current }),
+                    actions: [
+                        { label: tr("chat.cut_never"), value: "never" },
+                        { label: tr("chat.cut_finish"), value: "finish", kind: raise ? "" : "primary" },
+                        ...(raise ? [{ label: tr("chat.cut_raise", { count: next }), value: "raise", kind: "primary" }] : []),
+                    ],
+                });
+                if (choice === "never") {
+                    localStorage.setItem(never, "1");
+                    toast(tr("chat.cut_never_done"));
+                    return;
+                }
+                if (choice !== "finish" && choice !== "raise") return;
+                const el = scroll.querySelector(`[data-msg-id="${Number(reply.id)}"]`);
+                el?.classList.add("is-completing");
+                loadingLabel(tr("chat.cut_running", { name }));
+                try {
+                    const body = new FormData();
+                    body.set("_token", chat.dataset.token || "");
+                    body.set("message_id", String(reply.id));
+                    if (choice === "raise") body.set("max_tokens", String(next));
+                    const r = await fetch(endpoint.replace(/\/send$/, "/complete-cut"), { method: "POST", body, headers: { "X-Requested-With": "XMLHttpRequest" } });
+                    const d = await r.json().catch(() => ({ ok: false }));
+                    if (d.max_tokens) {
+                        chat.dataset.maxTokens = String(d.max_tokens);
+                        chat.dataset.maxTokensNext = String(Math.min(4096, Math.max(d.max_tokens + 200, Math.ceil(d.max_tokens * 1.5 / 100) * 100)));
+                        document.querySelectorAll("[data-persona-max-tokens]").forEach((n) => { n.textContent = tr("chat.cut_max_label", { count: d.max_tokens }); });
+                    }
+                    if (!r.ok || !d.ok) throw new Error(d.error || "");
+                    const current = scroll.querySelector(`[data-msg-id="${Number(reply.id)}"]`);
+                    if (d.message && current) {
+                        const fresh = renderMsg(d.message);
+                        for (const key of ["ver", "vers"]) if (current.dataset[key]) fresh.dataset[key] = current.dataset[key];
+                        current.replaceWith(fresh);
+                        scrollBottom(false);
+                    }
+                    toast(d.notice ? d.notice + " " + tr("chat.cut_done") : tr("chat.cut_done"));
+                    if (d.finish_reason === "length") notice(tr("chat.output_limit"));
+                } catch (err) {
+                    toast(err.message || tr("chat.toggle_failed"), true);
+                } finally {
+                    scroll.querySelector(`[data-msg-id="${Number(reply.id)}"]`)?.classList.remove("is-completing");
+                    loadingLabel("");
+                }
+            }, 500);
+        };
+
         const send = async (overrideText = null, mode = "auto", echo = true, regen = false, regenMid = null, regenReply = null, attachment = null, quote = null, godmode = false) => {
             const text = regen ? "" : (overrideText ?? input.value.trim());
             if (!regen && text === "" && !attachment) return;
@@ -6910,7 +6972,7 @@
                     settleLive(finalReply);
                     if (finalNotice) notice(finalNotice.content);
                     if (mediaNotice) notice(mediaNotice);
-                    if (finishReason === "length") notice(tr("chat.output_limit"));
+                    if (finishReason === "length") offerCutFix(finalReply);
                 }
 
                 scrollBottom();

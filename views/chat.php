@@ -64,6 +64,9 @@ $questions = chat_opening_questions($conv, $messages, $totalMsgs);
              data-split-delay-min="<?= e((string) setting('chat_split_delay_min', '1')) ?>"
              data-split-delay-max="<?= e((string) setting('chat_split_delay_max', '2')) ?>"
              data-name="<?= e((string) $persona['name']) ?>"
+             data-persona-id="<?= (int) $persona['id'] ?>"
+             data-max-tokens="<?= (int) $conv['max_tokens'] ?>"
+             data-max-tokens-next="<?= cut_suggested_tokens((int) $conv['max_tokens']) ?>"
              data-model="<?= e($model) ?>"
              style="--hue: <?= $hue ?>">
 
@@ -956,7 +959,7 @@ $questions = chat_opening_questions($conv, $messages, $totalMsgs);
                 <p class="perso-line">
                     <b><?= e($model !== '' ? $model : t('chat.persona.model_global')) ?></b>
                     <span><?= e(t('chat.persona.temperature', ['value' => fmt_number((float) $conv['temperature'], 2, false)])) ?></span>
-                    <span><?= e(t('chat.persona.max_tokens', ['count' => (int) $conv['max_tokens']])) ?></span>
+                    <span data-persona-max-tokens><?= e(t('chat.persona.max_tokens', ['count' => (int) $conv['max_tokens']])) ?></span>
                     <span><?= e(t('chat.persona.window', ['size' => fmt_number((int) $conv['context_window'])])) ?></span>
                 </p>
                 <?php $personaDirective = trim((string) ($persona['directive'] ?? '')); ?>

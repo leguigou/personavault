@@ -1670,6 +1670,7 @@ require_once __DIR__ . '/planning.php';
 require_once __DIR__ . '/life.php';
 require_once __DIR__ . '/stories.php';
 require_once __DIR__ . '/memclean.php';
+require_once __DIR__ . '/cut_reply.php';
 require_once __DIR__ . '/gm.php';
 require_once __DIR__ . '/harness.php';
 require_once __DIR__ . '/psy.php';

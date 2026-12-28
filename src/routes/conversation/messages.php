@@ -367,6 +367,26 @@ if ($action === 'msg-delete' && $method === 'POST') {
 }
 
 /* --- messages plus anciens (pagination) --- */
+/* --- réponse coupée par la limite de longueur : augmenter la limite et terminer la phrase (src/cut_reply.php) --- */
+if ($action === 'complete-cut' && $method === 'POST') {
+    csrf_check_json();
+    session_write_close();
+    @set_time_limit(240);
+    header('Content-Type: application/json; charset=utf-8');
+    $tokens = (int) ($_POST['max_tokens'] ?? 0);
+    $applied = $tokens > 0 ? cut_set_max_tokens((int) $conv['persona_id'], $tokens) : 0;
+    $r = ($_POST['finish'] ?? '1') === '1' ? cut_complete($cid, (int) ($_POST['message_id'] ?? 0)) : ['ok' => true, 'error' => '', 'message' => null, 'finish_reason' => ''];
+    echo json_encode([
+        'ok'            => $r['ok'],
+        'error'         => $r['error'],
+        'max_tokens'    => $applied,
+        'message'       => $r['message'] ? chat_message_json($r['message'], (string) $persona['name']) : null,
+        'finish_reason' => $r['finish_reason'],
+        'notice'        => $applied > 0 ? t('flash.cut.raised', ['count' => $applied]) : '',
+    ], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
 if ($action === 'messages' && $method === 'GET') {
     session_write_close();
     header('Content-Type: application/json; charset=utf-8');

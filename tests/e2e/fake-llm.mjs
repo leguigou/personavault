@@ -310,6 +310,9 @@ http.createServer(async (req, res) => {
                 evenement: 'Un orage éclate au-dessus de l’atelier.',
                 relancer: system.includes('semble coupé'),
             });
+        } else if (last.startsWith('[Consigne : ta réponse précédente a été coupée')) {
+            // suite d'une réponse coupée : recopie les derniers mots avant de continuer, comme un vrai modèle
+            text = 'j’ai vraiment repensé à notre balade au bord du lac.';
         } else if (system.startsWith('Tu fais le ménage dans les souvenirs de l\'histoire')) {
             // nettoyage : la promesse sur Lucas est réglée, les deux souvenirs du concert sont des doublons
             const user = String(j.messages?.[1]?.content ?? '');
