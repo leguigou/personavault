@@ -121,8 +121,12 @@ function followup_pick(array $conv, int $pid): array
     // anecdote ou imprévu : un événement de sa journée (src/life.php) pas encore raconté
     $lifeEvent = in_array($kind, ['anecdote', 'imprevu'], true) ? life_untold($pid, chat_scene_now($conv, chat_now())) : null;
     if ($lifeEvent) {
+        $story = !empty($lifeEvent['story_id']) ? story_get($pid, (int) $lifeEvent['story_id']) : null;
         $text = "Cette fois, raconte ce qui t'est arrivé aujourd'hui vers " . life_hour_label((string) $lifeEvent['at'])
-            . ' : « ' . trim((string) $lifeEvent['content']) . ' ». Avec tes mots, un détail concret et ce que ça t\'a fait, '
+            . ' : « ' . trim((string) $lifeEvent['content']) . ' ». '
+            . ($story ? 'C\'est un nouvel épisode de ton histoire « ' . trim((string) $story['title']) . ' » : donne des nouvelles '
+                . 'comme à quelqu\'un qui suit l\'affaire, et dis où ça en est. ' : '')
+            . 'Avec tes mots, un détail concret et ce que ça t\'a fait, '
             . 'sans recopier la phrase.';
     }
     if ($fact) {

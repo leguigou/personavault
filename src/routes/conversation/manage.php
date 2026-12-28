@@ -182,6 +182,38 @@ if (in_array($action, ['gm', 'gm-directive', 'gm-analyze'], true) && $method ===
     redirect('/chat/' . $cid);
 }
 
+/* --- histoires du persona qui avancent sur plusieurs jours (src/stories.php) --- */
+if ($action === 'story' && $method === 'POST') {
+    $ajax = ($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '') === 'XMLHttpRequest';
+    $ajax ? csrf_check_json() : csrf_check();
+    $pid = (int) $conv['persona_id'];
+    $op = (string) ($_POST['op'] ?? '');
+    $ok = match ($op) {
+        'add'    => story_add($pid, (string) ($_POST['title'] ?? ''), (string) ($_POST['idea'] ?? '')) > 0,
+        'close'  => story_close($pid, (int) ($_POST['story_id'] ?? 0), false),
+        'delete' => story_close($pid, (int) ($_POST['story_id'] ?? 0), true),
+        default  => false,
+    };
+    $message = !$ok ? t('flash.chat.story_failed') : match ($op) {
+        'add'   => t('flash.chat.story_add'),
+        'close' => t('flash.chat.story_close'),
+        default => t('flash.chat.story_delete'),
+    };
+    if ($ajax) {
+        $stmt = db()->prepare('SELECT * FROM personas WHERE id = ?');
+        $stmt->execute([$pid]);
+        $persona = $stmt->fetch();
+        $token = csrf_token();
+        ob_start();
+        require PV_ROOT . '/views/story_list.php';
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode(['ok' => $ok, 'message' => $message, 'error' => $ok ? '' : $message, 'html' => ob_get_clean()], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+    flash($ok ? 'ok' : 'error', $message);
+    redirect('/chat/' . $cid);
+}
+
 /* --- consigne propre à cette conversation (s'ajoute à celle du persona) --- */
 if ($action === 'directive' && $method === 'POST') {
     $ajax = ($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '') === 'XMLHttpRequest';

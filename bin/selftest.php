@@ -180,6 +180,46 @@ try {
     set_setting('chat_life_enabled', '0');
     $check(life_context($pidL, $lifeAt) === '', 'réglage coupé : rien dans le contexte');
     set_setting('chat_life_enabled', '1');
+
+    echo "Histoires qui avancent\n";
+    $sDay = chat_now()->format('Y-m-d');
+    $sUser = story_add($pidL, 'Le concours de pâtisserie', 'elle s’inscrit au concours de sa ville');
+    $sBlock = story_prompt_block($pidL, $sDay);
+    $check($sUser > 0 && str_contains($sBlock, 'histoire ' . $sUser . ' « Le concours de pâtisserie »')
+        && str_contains($sBlock, 'tout juste une idée') && str_contains($sBlock, 'avance AUJOURD\'HUI')
+        && str_contains($sBlock, 'ouvrir une nouvelle histoire'), 'histoire lancée par l’utilisateur : elle avance dès la prochaine journée');
+    $insL->execute([$pidL, $sDay, '10:00', 'J’ai déposé mon dossier au concours.', '']);
+    $sEv1 = (int) db()->lastInsertId();
+    $insL->execute([$pidL, $sDay, '16:00', 'Mon voisin m’a parlé d’un atelier de poterie.', '']);
+    $sEv2 = (int) db()->lastInsertId();
+    db_tx(static fn (PDO $pdo) => story_apply($pdo, $pidL, $sDay, [
+        'histoires' => [['id' => $sUser, 'etat' => 'Dossier déposé, elle attend la sélection.', 'prochaine' => 'la liste des sélectionnés', 'dans' => 2, 'fin' => false],
+            ['id' => 9999, 'etat' => 'inconnue']],
+        'nouvelle' => ['titre' => 'L’atelier de poterie', 'etat' => 'Elle hésite à s’inscrire.', 'prochaine' => 'premier cours d’essai', 'dans' => 3],
+    ], [0 => $sUser, 1 => 'nouvelle'], [0 => $sEv1, 1 => $sEv2]));
+    $sOpen = story_open($pidL);
+    $sLinks = db()->query("SELECT story_id FROM persona_life WHERE id IN ($sEv1, $sEv2) ORDER BY id")->fetchAll(PDO::FETCH_COLUMN);
+    $check(count($sOpen) === 2 && $sOpen[0]['state'] === 'Dossier déposé, elle attend la sélection.' && (int) $sOpen[0]['steps'] === 1
+        && $sOpen[0]['due_on'] === (new DateTimeImmutable($sDay))->modify('+2 days')->format('Y-m-d')
+        && $sOpen[1]['title'] === 'L’atelier de poterie' && $sOpen[1]['source'] === 'auto'
+        && (int) $sLinks[0] === $sUser && (int) $sLinks[1] === (int) $sOpen[1]['id'],
+        'journée : l’histoire avance, une nouvelle s’ouvre, les événements y sont rattachés (id inconnu ignoré)');
+    $sCtx = life_context($pidL, chat_now()->setTime(23, 59));
+    $check(str_contains($sCtx, 'Tes histoires en cours') && str_contains($sCtx, '« Le concours de pâtisserie » : Dossier déposé')
+        && str_contains($sCtx, 'la liste des sélectionnés'), 'réponses : le persona connaît ses histoires et l’étape attendue');
+    $sBlock = story_prompt_block($pidL, $sDay);
+    $check(!str_contains($sBlock, 'ouvrir une nouvelle histoire') && str_contains($sBlock, 'pas aujourd'),
+        'deux histoires en cours : pas de troisième, et pas d’avance avant l’échéance');
+    db()->prepare('UPDATE persona_stories SET steps = ? WHERE id = ?')->execute([STORY_MAX_STEPS - 1, $sUser]);
+    db_tx(static fn (PDO $pdo) => story_apply($pdo, $pidL, $sDay, ['histoires' => [
+        ['id' => $sUser, 'etat' => 'Elle a gagné le deuxième prix !', 'prochaine' => 'la finale', 'fin' => false]]], [], []));
+    $sDone = story_get($pidL, $sUser);
+    $check((int) $sDone['closed'] === 1 && $sDone['ending'] === 'Elle a gagné le deuxième prix !' && $sDone['next'] === ''
+        && str_contains(story_context($pidL, $sDay), 'terminée : Elle a gagné le deuxième prix'),
+        'dernière étape atteinte : dénouement obligé, encore évoqué quelques jours');
+    $check(story_close($pidL, (int) $sOpen[1]['id'], true) && count(story_open($pidL)) === 0
+        && db()->query("SELECT story_id FROM persona_life WHERE id = $sEv2")->fetchColumn() === null,
+        'histoire effacée : plus en cours, ses événements restent sans lien');
     db()->prepare('DELETE FROM personas WHERE id = ?')->execute([$pidL]);
     $check((int) db()->query("SELECT COUNT(*) FROM persona_life WHERE persona_id = $pidL")->fetchColumn() === 0,
         'persona supprimé : sa journée part avec lui');

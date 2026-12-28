@@ -311,11 +311,15 @@ http.createServer(async (req, res) => {
                 relancer: system.includes('semble coupé'),
             });
         } else if (system.startsWith("Tu imagines la journée d'un personnage")) {
+            // histoires qui avancent : une nouvelle s'ouvre avec l'appel du galeriste
+            const stories = system.includes('ouvrir une nouvelle histoire');
             text = JSON.stringify({ events: [
                 { heure: '00:05', fait: 'J’ai retrouvé mon vieux carnet de croquis au fond d’un carton.', suite: '' },
-                { heure: '00:10', fait: 'Le galeriste de Lyon m’a appelée pour l’exposition.', suite: 'réponse du galeriste vendredi' },
+                { heure: '00:10', fait: 'Le galeriste de Lyon m’a appelée pour l’exposition.', suite: 'réponse du galeriste vendredi',
+                    histoire: stories ? 'nouvelle' : null },
                 { heure: '23:58', fait: 'J’ai fini de vernir la grande toile bleue.', suite: '' },
-            ] });
+            ], histoires: [], nouvelle: stories ? { titre: 'L’exposition de Lyon', etat: 'Le galeriste veut voir ses toiles.',
+                prochaine: 'la visite du galeriste à l’atelier', dans: 2 } : null });
         } else if (last.startsWith('[le téléphone vibre')) {
             // messages spontanés : différents à chaque fois, comme un vrai modèle (sinon la
             // seconde relance serait une redite et partirait en réécriture)

@@ -196,6 +196,19 @@ await post('/chat', { persona_id: '2' });
 await post('/chat/1/rename', { title: 'Renommée' });
 await post('/chat/1/toggles', { memory_enabled: '1' });
 await post('/chat/1/directive', { directive: 'Consigne de test pour cette conversation.' });
+{
+    // histoires du persona : lancer, arrêter, effacer depuis le volet Personnage (liste renvoyée par le serveur)
+    const story = async (form) => (await http('/chat/1/story', { method: 'POST', ajax: true, form: { _token: csrf, ...form } })).json();
+    const added = await story({ op: 'add', title: 'Le concours de pâtisserie', idea: 'elle s’inscrit au concours' });
+    const sid = (added.html.match(/name="story_id" value="(\d+)"/) || [])[1];
+    const empty = await story({ op: 'add', title: '  ' });
+    const closed = await story({ op: 'close', story_id: sid });
+    const page = await (await http('/chat/1')).text();
+    const removed = await story({ op: 'delete', story_id: sid });
+    expect(added.ok && sid && added.html.includes('Le concours de pâtisserie') && added.html.includes('elle s’inscrit au concours')
+        && !empty.ok && closed.ok && closed.html.includes('is-closed') && page.includes('data-story-card') && page.includes('Le concours de pâtisserie')
+        && removed.ok && !removed.html.includes('Le concours de pâtisserie'), 'histoires : lancer, arrêter, effacer depuis le volet Personnage');
+}
 await post('/chat/1/facts-toggle', { enabled: '0' });
 await post('/chat/1/facts-toggle', { enabled: '1' }, '/chat/1/facts-toggle (2)');
 const comp = JSON.parse(await post('/chat/1/compress', { force: '1' }));

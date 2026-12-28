@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 define('PV_ROOT', dirname(__DIR__));
-define('PV_SCHEMA_VERSION', 38);
+define('PV_SCHEMA_VERSION', 39);
 
 $GLOBALS['pv_config'] = require PV_ROOT . '/config.php';
 // surcharges de test (bin/selftest.php) : base et dossiers temporaires
@@ -385,6 +385,25 @@ function migrate(PDO $pdo): void
             // le maître du jeu peut faire écrire le persona aussitôt (src/gm.php)
             add_column_if_missing($pdo, 'conversations', 'gm_trigger', 'INTEGER NOT NULL DEFAULT 1');
             add_column_if_missing($pdo, 'conversations', 'gm_relaunched_id', 'INTEGER NOT NULL DEFAULT 0');
+        }
+        if ($version < 39) {
+            // histoires qui avancent sur plusieurs jours (src/stories.php)
+            $pdo->exec("CREATE TABLE IF NOT EXISTS persona_stories (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                persona_id INTEGER NOT NULL REFERENCES personas(id) ON DELETE CASCADE,
+                title TEXT NOT NULL,
+                state TEXT NOT NULL DEFAULT '',
+                next TEXT NOT NULL DEFAULT '',
+                due_on TEXT NOT NULL,
+                steps INTEGER NOT NULL DEFAULT 0,
+                closed INTEGER NOT NULL DEFAULT 0,
+                ending TEXT NOT NULL DEFAULT '',
+                source TEXT NOT NULL DEFAULT 'auto',
+                created_at TEXT NOT NULL DEFAULT (datetime('now')),
+                updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+            )");
+            $pdo->exec('CREATE INDEX IF NOT EXISTS idx_persona_stories ON persona_stories(persona_id, closed)');
+            add_column_if_missing($pdo, 'persona_life', 'story_id', 'INTEGER DEFAULT NULL');
         }
         if ($version < PV_SCHEMA_VERSION) {
             $pdo->exec('PRAGMA user_version = ' . PV_SCHEMA_VERSION);
@@ -1635,6 +1654,7 @@ require_once __DIR__ . '/feelings.php';
 require_once __DIR__ . '/followup.php';
 require_once __DIR__ . '/planning.php';
 require_once __DIR__ . '/life.php';
+require_once __DIR__ . '/stories.php';
 require_once __DIR__ . '/gm.php';
 require_once __DIR__ . '/harness.php';
 require_once __DIR__ . '/psy.php';
