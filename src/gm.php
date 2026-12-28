@@ -88,9 +88,12 @@ function gm_prompt(array $conv, array $persona, string $life, array $signals): s
     $about = trim((string) $persona['tagline'] . "\n" . mb_substr(trim((string) $persona['description']), 0, 500));
     $summary = (int) ($conv['memory_enabled'] ?? 1) === 1 ? mb_substr(trim((string) ($conv['summary'] ?? '')), 0, 600) : '';
     $directive = trim((string) ($conv['gm_directive'] ?? ''));
-    return "Tu es le maître du jeu discret d'une conversation entre {$name} (un personnage joué par une IA) et l'utilisateur. "
-        . "Ton rôle : garder l'échange vivant, cohérent et surprenant. Tu ne parles jamais à la place de l'utilisateur "
-        . "et tu n'écris pas la réponse de {$name} : tu lui donnes une note pour sa prochaine réponse.\n\n"
+    return "Tu es le maître du jeu discret d'une conversation entre {$name} (un personnage joué par une IA) et l'utilisateur "
+        . "(la personne réelle qui écrit). Ton rôle : garder l'échange vivant, cohérent et surprenant, en guidant {$name}, "
+        . "et seulement {$name}. Tu ne t'adresses jamais à l'utilisateur, tu ne lui dis pas quoi faire ni quoi demander, "
+        . "et tu n'écris pas la réponse de {$name} : tu notes ce que {$name} devrait faire dans sa prochaine réponse.\n"
+        . "Dans les échanges, les lignes « Utilisateur : » sont de l'utilisateur, les lignes « {$name} : » sont du personnage. "
+        . "Ne confonds jamais les deux.\n\n"
         . ($about !== '' ? "Qui est {$name} :\n{$about}\n\n" : '')
         . ($summary !== '' ? "Résumé de la conversation :\n{$summary}\n\n" : '')
         . ($life !== '' ? $life . "\n\n" : '')
@@ -99,10 +102,13 @@ function gm_prompt(array $conv, array $persona, string $life, array $signals): s
         . "Lis les derniers échanges, puis réponds :\n"
         . "- « constat » : ce qui va ou ne va pas dans l'échange, en une phrase courte (boucle, question restée sans réponse, "
         . "sujet qui s'épuise, incohérence avec la fiche ou la journée, ou au contraire un bon moment à prolonger) ;\n"
-        . "- « note » : un conseil concret pour la prochaine réponse de {$name}, 1 à 2 phrases à la 2e personne, propre à "
-        . "CETTE conversation : une question à lui poser sur ce qu'il ou elle a dit, une chose à répondre qui a été esquivée, "
-        . "un événement de ta journée à raconter, un changement de ton ou de sujet. Jamais un conseil général ;\n"
-        . "- « evenement » : rarement (au plus une fois sur trois), un petit événement de la scène autour de {$name} "
+        . "- « note » : ce que {$name} devrait faire dans sa prochaine réponse, 1 à 2 phrases à la 3e personne qui commencent "
+        . "par « {$name} » (ex. : « {$name} pourrait demander à l'utilisateur comment s'est passé son examen. »), propre à "
+        . "CETTE conversation : une question que {$name} pose à l'utilisateur sur ce qu'il a dit, une chose à laquelle {$name} "
+        . "n'a pas répondu, un événement de la journée de {$name} à raconter, un changement de ton ou de sujet. "
+        . "Jamais un conseil général, jamais une consigne pour l'utilisateur ;\n"
+        . "- « evenement » : rarement (au plus une fois sur trois), un petit événement de la scène autour de {$name}, "
+        . "raconté à la 3e personne "
         . "(un bruit, un appel, la météo, un imprévu banal), une phrase au présent cohérente avec l'heure ; sinon une chaîne vide.\n"
         . 'Réponds uniquement par un objet JSON : {"constat":"…","note":"…","evenement":""}';
 }
@@ -166,10 +172,12 @@ function gm_analyze(int $cid): bool
         $constat = mb_substr(trim((string) ($data['constat'] ?? '')), 0, 300);
         $note = mb_substr(trim((string) ($data['note'] ?? '')), 0, 400);
         $event = mb_substr(trim((string) ($data['evenement'] ?? '')), 0, 240);
-        $hidden = $note . ($event !== '' ? ' Il se passe quelque chose autour de toi : ' . $event . ' Réagis-y naturellement.' : '');
+        // note écrite à la 3e personne (« Lydia pourrait… ») : sans ambiguïté pour le persona comme dans le fil
+        $hidden = ($note !== '' ? "Pour toi, {$name} : " . $note : '')
+            . ($event !== '' ? ' Il se passe quelque chose autour de toi : ' . $event . ' Réagis-y naturellement.' : '');
         $shown = trim(implode("\n", array_filter([
             $constat,
-            $note !== '' ? '→ ' . $note : '',
+            $note !== '' ? '→ ' . t('chat.gm.for', ['name' => $name]) . ' ' . $note : '',
             $event !== '' ? '✦ ' . $event : '',
         ])));
         db_tx(static function (PDO $pdo) use ($cid, $lastId, $hidden, $shown): void {

@@ -305,7 +305,7 @@ http.createServer(async (req, res) => {
             text = JSON.stringify({
                 constat: system.includes('commencent pareil') ? 'Camille répète les mêmes débuts.' : 'Échange calme.',
                 note: system.includes('Consigne de l\'utilisateur pour toi (prioritaire) : Parle du Japon')
-                    ? 'Raconte ton projet de voyage au Japon.' : 'Demande-lui comment s’est passé son concert.',
+                    ? 'Camille pourrait raconter son projet de voyage au Japon.' : 'Camille pourrait demander à l’utilisateur comment s’est passé son concert.',
                 evenement: 'Un orage éclate au-dessus de l’atelier.',
             });
         } else if (system.startsWith("Tu imagines la journée d'un personnage")) {

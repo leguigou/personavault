@@ -239,6 +239,7 @@ return [
     'chat.life.next' => 'Continuará: {what}',
     'chat.life.help' => 'Imaginado cada día a partir de su ficha y su horario: lo usa en sus mensajes.',
     'chat.gm.label' => 'Director de juego',
+    'chat.gm.for' => 'Para {name}:',
     'chat.gm.title' => 'Director de juego',
     'chat.gm.help' => 'Cada 3 respuestas relee la conversación: detecta los bucles y lo que se agota, y le pasa a la persona una nota para su siguiente respuesta (una pregunta, algo que contar, a veces un pequeño acontecimiento).',
     'chat.gm.enable' => 'Activar el director de juego en esta conversación',
