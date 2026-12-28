@@ -333,7 +333,7 @@ return [
             <p>Al importar, no se sobrescribe nada: una persona que ya existe se vuelve a crear con un nuevo nombre de URL.
             Guarda tus copias de seguridad fuera del servidor.</p>',
     'settings.followup.gap'       => 'Tiempo entre dos mensajes (horas)',
-    'settings.followup.gap_help'  => 'En una misma conversación, no habrá otro mensaje antes de este plazo, aunque el silencio continúe.',
+    'settings.followup.gap_help'  => 'En una misma conversación, no habrá otro mensaje antes de este plazo, aunque el silencio continúe. Se duplica con cada mensaje sin respuesta (12 h, luego 24 h…).',
     'settings.followup.streak'      => 'Mensajes seguidos sin respuesta',
     'settings.followup.streak_help' => 'Después, la persona espera tu respuesta antes de volver a escribirte.',
     'settings.followup.life' => 'Vida entre mensajes',

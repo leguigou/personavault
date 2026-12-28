@@ -162,6 +162,20 @@ try {
         && !followup_is_hollow('Mon frère vient de rater son train, il m’appelle en panique.', ['Ce matin au marché, j’ai trouvé des figues.']),
         'même début ou mêmes mots qu’un message spontané récent = redite');
 
+    echo "Relances qui n'insistent pas\n";
+    $fuH = [['id' => 1, 'role' => 'user', 'content' => 'a'], ['id' => 2, 'role' => 'assistant', 'content' => 'b'],
+        ['id' => 3, 'role' => 'assistant', 'content' => 'c', 'spontaneous' => 1], ['id' => 4, 'role' => 'assistant', 'content' => 'd', 'spontaneous' => 1]];
+    $check(followup_unanswered($fuH) === 2 && followup_unanswered([...$fuH, ['role' => 'user', 'content' => 'e']]) === 2
+        && followup_unanswered($fuH, 4) === 1 && followup_unanswered(array_slice($fuH, 0, 2)) === 0,
+        'messages spontanés sans réponse comptés (message du maître du jeu exclu)');
+    $check(followup_min_gap_hours(12, 0) === 12 && followup_min_gap_hours(12, 1) === 24 && followup_min_gap_hours(12, 2) === 48,
+        'écart entre relances doublé à chaque relance sans réponse');
+    $check(followup_unanswered_text(0) === '' && str_contains(followup_unanswered_text(1), 'sans question')
+        && str_contains(followup_unanswered_text(2), "celui d'avant aussi"), 'relance après un silence : plus légère, sans question');
+    $check(followup_return_context([...$fuH, ['role' => 'user', 'content' => 'e']]) !== '' && followup_return_context($fuH) === ''
+        && followup_return_context([...array_slice($fuH, 0, 2), ['role' => 'user', 'content' => 'e']]) === '',
+        'retour après des messages sans réponse : reprendre sans relever le silence');
+
     echo "Vie du persona entre deux messages\n";
     db()->prepare("INSERT INTO personas (slug, name) VALUES ('vie-test', 'Vie Test')")->execute();
     $pidL = (int) db()->lastInsertId();

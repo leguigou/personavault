@@ -64,10 +64,10 @@ if ($followup['klipy_url'] !== 'https://static.klipy.com/test/celebrate.gif') {
 echo "OK : GIF spontané ajouté à la relance sans demande de l’utilisateur.\n";
 
 // Relances suivantes : le persona voit ses relances précédentes et s'arrête sans réponse.
-$age = static function () use ($pdo, $cid): void {
+$age = static function (int $sinceFollowup = 13) use ($pdo, $cid): void {
     $pdo->prepare("UPDATE messages SET created_at = datetime('now', '-7 hours') WHERE conversation_id = ? AND created_at > datetime('now', '-7 hours')")
         ->execute([$cid]);
-    $pdo->prepare("UPDATE conversations SET last_followup_at = datetime('now', '-13 hours') WHERE id = ?")->execute([$cid]);
+    $pdo->prepare("UPDATE conversations SET last_followup_at = datetime('now', ?) WHERE id = ?")->execute(['-' . $sinceFollowup . ' hours', $cid]);
 };
 $run = static function () use ($command): void {
     passthru($command, $status);
@@ -88,26 +88,45 @@ if ($spontaneous() !== 1) {
     throw new RuntimeException('La relance doit être marquée comme message spontané.');
 }
 
-$age();
+// une relance sans réponse : l'écart double (12 h → 24 h) avant la suivante
+$age(13);
+$run();
+if (count($followupRequests()) !== 1 || $spontaneous() !== 1) {
+    throw new RuntimeException('Après une relance sans réponse, la suivante attend 24 h (écart doublé).');
+}
+$age(25);
 $run();
 $requests = $followupRequests();
 $system = json_decode($requests[1] ?? '[]', true, 512, JSON_THROW_ON_ERROR)[0]['content'] ?? '';
 $first = trim(preg_replace('/\s+/u', ' ', (string) $followup['content']));
 if (count($requests) !== 2 || $spontaneous() !== 2
     || !str_contains($system, 'Tes derniers messages spontanés') || !str_contains($system, mb_substr($first, 0, 200))
-    || !str_contains($system, 'Dernier sujet : « Je fête cette réussite à Lyon ! »')) {
-    throw new RuntimeException('La deuxième relance doit partir, rappeler la précédente et garder pour sujet le dernier vrai échange.');
+    || !str_contains($system, 'Dernier sujet : « Je fête cette réussite à Lyon ! »')
+    || !str_contains($system, 'Ton dernier message spontané est resté sans réponse') || !str_contains($system, 'sans question, sans attente de réponse')) {
+    throw new RuntimeException('La deuxième relance doit partir après 24 h, rappeler la précédente, savoir qu’elle est restée sans réponse et rester légère.');
 }
-echo "OK : la relance suivante voit les précédentes pour ne pas les répéter.\n";
+echo "OK : la relance suivante attend deux fois plus longtemps, voit les précédentes et reste légère, sans insister.\n";
 
-$age();
+$age(100);
 $run();
 if (count($followupRequests()) !== 2 || $spontaneous() !== 2) {
     throw new RuntimeException('Après deux relances sans réponse, le persona doit attendre l’utilisateur.');
 }
 echo "OK : pas de troisième relance d’affilée sans réponse.\n";
 
+// retour de l'utilisateur après deux relances sans réponse : le persona reprend sans relever le silence
+$backPersona = $pdo->query('SELECT * FROM personas WHERE id = (SELECT persona_id FROM conversations WHERE id = ' . (int) $cid . ')')->fetch();
+$backBuilt = chat_build_messages($backPersona, [], chat_conv_effective($cid), fetch_messages($cid, CHAT_MIN_RECENT, 0, true), 'Me revoilà !');
+if (!str_contains(json_encode($backBuilt, JSON_UNESCAPED_UNICODE), 'sans relever ni reprocher son silence')) {
+    throw new RuntimeException('À son retour, la réponse doit reprendre sans relever le silence.');
+}
 $insert->execute([$cid, 'user', 'Me revoilà !', '-7 hours']);
+$insert->execute([$cid, 'assistant', 'Ah, contente de te lire ! Ici, la tarte aux pommes a eu du succès.', '-7 hours']);
+$backBuilt = chat_build_messages($backPersona, [], chat_conv_effective($cid), fetch_messages($cid, CHAT_MIN_RECENT, 0, true), 'Et toi ?');
+if (str_contains(json_encode($backBuilt, JSON_UNESCAPED_UNICODE), 'sans relever ni reprocher son silence')) {
+    throw new RuntimeException('Une fois la conversation reprise, plus de consigne sur le silence.');
+}
+echo "OK : à son retour, le persona reprend naturellement, sans relever le silence.\n";
 $age();
 $run();
 if (count($followupRequests()) !== 3 || $spontaneous() !== 3) {
@@ -118,7 +137,7 @@ echo "OK : une réponse de l’utilisateur relance le compte.\n";
 // Type de message imposé : « prendre des nouvelles » à partir d'un souvenir sur l'utilisateur,
 // sans rappel du dernier sujet ; le type est retenu pour ne pas revenir aux réveils suivants.
 set_setting('chat_followup_force_kind', 'nouvelles');
-$age();
+$age(25); // la relance précédente est restée sans réponse : écart doublé
 $run();
 $requests = $followupRequests();
 $system = json_decode(end($requests) ?: '[]', true, 512, JSON_THROW_ON_ERROR)[0]['content'] ?? '';

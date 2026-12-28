@@ -141,6 +141,59 @@ function followup_pick(array $conv, int $pid): array
     return ['kind' => $kind, 'text' => $text, 'topic' => $kind === 'rebond', 'life_id' => (int) ($lifeEvent['id'] ?? 0)];
 }
 
+/**
+ * Messages spontanés restés sans réponse avant la dernière prise de parole de l'utilisateur
+ * (ou à la fin du fil s'il n'a pas encore répondu). Les messages de l'utilisateur en fin de
+ * fil (celui qu'on traite) sont ignorés, comme le message écrit à la demande du maître du jeu
+ * ($skipId : en pleine conversation, ce n'est pas une relance après un silence).
+ */
+function followup_unanswered(array $history, int $skipId = 0): int
+{
+    $i = count($history) - 1;
+    while ($i >= 0 && ($history[$i]['role'] ?? '') === 'user') {
+        $i--;
+    }
+    $n = 0;
+    for (; $i >= 0 && ($history[$i]['role'] ?? '') !== 'user'; $i--) {
+        if (($history[$i]['role'] ?? '') === 'assistant' && !empty($history[$i]['spontaneous'])
+            && (int) ($history[$i]['id'] ?? 0) !== $skipId) {
+            $n++;
+        }
+    }
+    return $n;
+}
+
+/** Consigne quand les messages spontanés précédents sont restés sans réponse ('' sinon). */
+function followup_unanswered_text(int $unanswered): string
+{
+    if ($unanswered < 1) {
+        return '';
+    }
+    return "\n\nTon dernier message spontané est resté sans réponse" . ($unanswered > 1 ? " (et celui d'avant aussi)" : '')
+        . " : l'utilisateur est sans doute occupé, c'est normal. Ce message-ci est plus léger que le précédent : "
+        . "court, sans question, sans attente de réponse, quelque chose qu'on peut lire et laisser sans répondre "
+        . "(un détail, une image, une pensée qui passe). Ne fais aucune allusion à son silence, ne demande pas s'il a "
+        . "vu ton message, ne relance pas le sujet précédent, aucun reproche ni inquiétude.";
+}
+
+/** À son retour après des messages spontanés sans réponse : reprendre sans relever le silence ('' sinon). */
+function followup_return_context(array $history, int $skipId = 0): string
+{
+    if (followup_unanswered($history, $skipId) < 1 || ($history[count($history) - 1]['role'] ?? '') !== 'user') {
+        return '';
+    }
+    return "L'utilisateur revient après ne pas avoir répondu à ton ou tes derniers messages spontanés : c'est normal, "
+        . "il avait sa vie. Réponds à ce qu'il dit maintenant, naturellement et chaleureusement, sans relever ni "
+        . "reprocher son silence, sans lui demander pourquoi il n'a pas répondu ni s'il a vu tes messages, et sans "
+        . "revenir de toi-même sur ce que tu disais dans ces messages.";
+}
+
+/** Écart minimal avant la relance suivante : doublé à chaque relance restée sans réponse (12 h, 24 h, 48 h…). */
+function followup_min_gap_hours(int $minGap, int $unanswered): int
+{
+    return $minGap * (2 ** max(0, min(4, $unanswered)));
+}
+
 /** Retient le type utilisé (les FOLLOWUP_MEMORY derniers). */
 function followup_remember(int $cid, string $previous, string $kind): void
 {
@@ -219,6 +272,8 @@ function followup_send(array $conv, array $persona, array $history, int $gap, ar
             engine_prompt('followup')
         )
         . "\n\n" . $pick['text']
+        // relance du maître du jeu : conversation en cours, pas une relance après un silence
+        . ($pick['kind'] !== 'gm' ? followup_unanswered_text(followup_unanswered($history, (int) ($conv['gm_relaunched_id'] ?? 0))) : '')
         . followup_no_repeat($cid);
 
     $messages = [['role' => 'system', 'content' => $system]];
