@@ -692,6 +692,19 @@ if (peer) {
         && turn(first)?.reply?.content === 'Ça me touche. Hier soir, j’ai vraiment'
         && (await recent(1)).find((m) => m.id === userReaction.id)?.reaction === 'heart',
         'la réaction du personnage survit à une réponse tronquée, reste invisible dans le texte et respecte le délai');
+    {
+        // réponse coupée : augmenter la limite du persona et terminer la phrase dans la même bulle
+        const cutId = turn(second)?.reply?.id;
+        const cut = async (form) => (await http('/chat/1/complete-cut', { method: 'POST', ajax: true, form: { _token: csrf, ...form } })).json();
+        const older = await cut({ message_id: turn(first)?.reply?.id });
+        const done = await cut({ message_id: cutId, max_tokens: '600' });
+        const room = await (await http('/chat/1')).text();
+        expect(!older.ok && done.ok && done.max_tokens === 600 && done.message?.id === cutId
+            && done.message.content === 'Ça me touche. Hier soir, j’ai vraiment repensé à notre balade au bord du lac.'
+            && (await recent(1)).find((m) => m.id === cutId)?.content === done.message.content
+            && room.includes('data-max-tokens="600"') && room.includes('data-max-tokens-next="900"'),
+            'réponse coupée : limite augmentée, phrase terminée dans la même bulle (seulement la dernière réponse)');
+    }
     const last = turn(second)?.reply;
     if (last) {
         await react(last.id, 'heart');

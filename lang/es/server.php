@@ -340,4 +340,8 @@ return [
     'memclean.action.delete' => 'borrado',
     'memclean.action.merge' => 'fusionado',
     'memclean.action.expire' => 'caducado',
+    'flash.cut.not_last' => 'Solo se puede terminar la última respuesta.',
+    'flash.cut.failed' => 'No se pudo terminar la frase: {error}',
+    'flash.cut.empty' => 'El modelo no añadió nada.',
+    'flash.cut.raised' => 'Longitud máxima subida a {count} tokens.',
 ];

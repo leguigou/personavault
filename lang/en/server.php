@@ -340,4 +340,8 @@ return [
     'memclean.action.delete' => 'deleted',
     'memclean.action.merge' => 'merged',
     'memclean.action.expire' => 'expired',
+    'flash.cut.not_last' => 'Only the last reply can be finished.',
+    'flash.cut.failed' => 'Could not finish the sentence: {error}',
+    'flash.cut.empty' => 'The model added nothing.',
+    'flash.cut.raised' => 'Maximum length raised to {count} tokens.',
 ];

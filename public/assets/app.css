@@ -5882,6 +5882,9 @@ form:not(.is-dirty) .save-revert { display: none; }
 .life-list li { display: grid; grid-template-columns: 48px 1fr; gap: 8px; font-size: 13.5px; line-height: 1.45; }
 .life-at { color: var(--muted); font-variant-numeric: tabular-nums; }
 .life-next { display: block; color: var(--muted-2); margin-top: 2px; }
+.msg.is-completing .bubble:last-of-type { opacity: .75; }
+.msg.is-completing .bubble:last-of-type::after { content: " …"; animation: pv-pulse 1.2s ease-in-out infinite; }
+@keyframes pv-pulse { 50% { opacity: .3; } }
 .memclean-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; }
 .memclean-row .hint { margin: 0; }
 .memclean-trash { margin-top: 28px; }
